@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/png" href="{{ asset('img/icono.png') }}">
     <title>@yield('titulo') · UrbanTwin Perú</title>
     <link rel="stylesheet" href="{{ asset('css/urbantwin.css') }}">
     <link rel="stylesheet" href="{{ asset('css/territorio.css') }}?v={{ filemtime(public_path('css/territorio.css')) }}">
@@ -21,7 +22,6 @@
         </div>
     </section>
     <section class="territorio-auth-form" aria-label="@yield('titulo')">
-        <button type="button" class="btn-sec tema-rapido" data-tema-rapido aria-pressed="false">Modo oscuro</button>
         @if($errors->any())
             <div class="alerta err" role="alert"><ul>
                 @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach

@@ -1,7 +1,12 @@
 (() => {
     const raiz = document.documentElement;
     const preferencia = window.matchMedia('(prefers-color-scheme: dark)');
-    let tema = raiz.dataset.temaCuenta || leer('urbantwin:tema') || 'sistema';
+    const temaCuenta = raiz.dataset.temaCuenta;
+    const claveCuenta = raiz.dataset.usuarioTema ? `urbantwin:tema-cuenta:${raiz.dataset.usuarioTema}` : null;
+    const cuentaAnterior = claveCuenta ? leer(claveCuenta) : null;
+    let tema = cuentaAnterior && cuentaAnterior !== temaCuenta
+        ? temaCuenta
+        : leer('urbantwin:tema') || temaCuenta || 'sistema';
 
     function leer(clave) {
         try { return window.localStorage.getItem(clave); } catch { return null; }
@@ -12,25 +17,69 @@
     }
 
     function aplicar() {
-        raiz.dataset.tema = tema === 'sistema' ? (preferencia.matches ? 'oscuro' : 'claro') : tema;
-        const rapido = document.querySelector('[data-tema-rapido]');
-        if (rapido) {
-            const oscuro = raiz.dataset.tema === 'oscuro';
-            rapido.setAttribute('aria-pressed', String(oscuro));
-            rapido.textContent = oscuro ? 'Modo claro' : 'Modo oscuro';
-        }
+        raiz.dataset.tema = 'claro';
     }
 
-    if (raiz.dataset.temaCuenta) recordar('urbantwin:tema', tema);
+    if (claveCuenta) {
+        recordar(claveCuenta, temaCuenta);
+        if (cuentaAnterior && cuentaAnterior !== temaCuenta) recordar('urbantwin:tema', tema);
+    }
     aplicar();
     preferencia.addEventListener('change', aplicar);
 
     document.addEventListener('DOMContentLoaded', () => {
         aplicar();
-        document.querySelector('[data-tema-rapido]')?.addEventListener('click', () => {
-            tema = raiz.dataset.tema === 'oscuro' ? 'claro' : 'oscuro';
-            recordar('urbantwin:tema', tema);
-            aplicar();
+        const formularioClave = document.querySelector('[data-formulario-clave]');
+        formularioClave?.querySelectorAll('[data-ver-clave]').forEach(boton => {
+            boton.addEventListener('click', () => {
+                const entrada = document.getElementById(boton.dataset.verClave);
+                const visible = entrada.type === 'password';
+                entrada.type = visible ? 'text' : 'password';
+                boton.setAttribute('aria-pressed', String(visible));
+                boton.setAttribute('aria-label', `${visible ? 'Ocultar' : 'Mostrar'} ${entrada.labels[0].textContent.toLowerCase()}`);
+            });
+        });
+        const nuevaClave = formularioClave?.querySelector('[name="password"]');
+        nuevaClave?.addEventListener('input', () => {
+            const clave = nuevaClave.value;
+            const requisitos = {
+                longitud: [...clave].length >= 12,
+                mayuscula: /\p{Lu}/u.test(clave),
+                minuscula: /\p{Ll}/u.test(clave),
+                numero: /[\p{N}\p{P}\p{S}]/u.test(clave),
+            };
+            formularioClave.querySelectorAll('[data-requisito]').forEach(elemento => {
+                elemento.dataset.cumplido = String(requisitos[elemento.dataset.requisito]);
+            });
+        });
+        const selectorFoto = document.getElementById('foto-perfil');
+        const guardarFoto = document.querySelector('.perfil-guardar-foto');
+        const verFoto = document.querySelector('.perfil-ver-foto');
+        const dialogoFoto = document.querySelector('.perfil-foto-dialogo');
+        verFoto?.addEventListener('click', () => {
+            const imagen = document.querySelector('.perfil-avatar img');
+            if (!imagen || !dialogoFoto) return;
+            dialogoFoto.querySelector('img').src = imagen.src;
+            dialogoFoto.showModal();
+        });
+        if (guardarFoto) guardarFoto.hidden = true;
+        selectorFoto?.addEventListener('change', () => {
+            const archivo = selectorFoto.files[0];
+            const avatar = document.querySelector('.perfil-avatar');
+            if (guardarFoto) guardarFoto.hidden = !archivo;
+            if (!archivo || !avatar || !['image/jpeg', 'image/png', 'image/webp'].includes(archivo.type)) return;
+            let imagen = avatar.querySelector('img');
+            if (!imagen) {
+                imagen = document.createElement('img');
+                imagen.alt = '';
+                avatar.append(imagen);
+            }
+            const lector = new FileReader();
+            lector.addEventListener('load', () => {
+                imagen.src = lector.result;
+                if (verFoto) verFoto.hidden = false;
+            });
+            lector.readAsDataURL(archivo);
         });
         document.querySelector('[data-previsualizar-tema]')?.addEventListener('change', evento => {
             tema = evento.target.value;
@@ -46,39 +95,39 @@
         });
         document.querySelectorAll('[data-carga-geojson]').forEach(iniciarCargaGeoJson);
 
-        const menu = document.getElementById('alternar-menu');
-        if (menu) {
-            const movil = matchMedia('(max-width: 880px)');
-            const lateral = document.getElementById('menu-principal');
-            const fondo = document.getElementById('menu-fondo');
-            let contraido = movil.matches || leer('urbantwin:menu') === 'cerrado';
+        const contraerMenu = document.getElementById('contraer-menu');
+        const ocultarMenu = document.getElementById('ocultar-menu');
+        const mostrarMenu = document.getElementById('mostrar-menu');
+        if (contraerMenu && ocultarMenu && mostrarMenu) {
+            document.querySelectorAll('#menu-principal .enlace').forEach(enlace => {
+                enlace.title = enlace.textContent.trim();
+            });
+            let estadoMenu = leer('urbantwin:menu') || (innerWidth < 760 ? 'oculto' : 'abierto');
+            if (estadoMenu === 'cerrado') estadoMenu = 'oculto';
             const actualizarMenu = () => {
+                const contraido = estadoMenu === 'contraido';
                 raiz.classList.toggle('menu-contraido', contraido);
-                menu.setAttribute('aria-expanded', String(!contraido));
-                lateral.inert = contraido;
-                fondo.hidden = contraido || !movil.matches;
-            };
-            const cerrarMenu = () => {
-                contraido = true;
-                actualizarMenu();
-                menu.focus();
+                raiz.classList.toggle('menu-oculto', estadoMenu === 'oculto');
+                contraerMenu.setAttribute('aria-pressed', String(contraido));
+                contraerMenu.setAttribute('aria-label', contraido ? 'Expandir menú' : 'Contraer menú');
+                contraerMenu.title = contraido ? 'Expandir menú' : 'Contraer menú';
+                recordar('urbantwin:menu', estadoMenu);
+                window.dispatchEvent(new Event('resize'));
             };
             actualizarMenu();
-            menu.addEventListener('click', () => {
-                contraido = !contraido;
-                if (!movil.matches) recordar('urbantwin:menu', contraido ? 'cerrado' : 'abierto');
+            contraerMenu.addEventListener('click', () => {
+                estadoMenu = estadoMenu === 'contraido' ? 'abierto' : 'contraido';
                 actualizarMenu();
-                if (movil.matches && !contraido) lateral.querySelector('a, button')?.focus();
-                window.dispatchEvent(new Event('resize'));
             });
-            fondo.addEventListener('click', cerrarMenu);
-            document.getElementById('menu-cerrar').addEventListener('click', cerrarMenu);
-            document.addEventListener('keydown', evento => {
-                if (evento.key === 'Escape' && movil.matches && !contraido) cerrarMenu();
-            });
-            movil.addEventListener('change', () => {
-                contraido = movil.matches || leer('urbantwin:menu') === 'cerrado';
+            ocultarMenu.addEventListener('click', () => {
+                estadoMenu = 'oculto';
                 actualizarMenu();
+                mostrarMenu.focus();
+            });
+            mostrarMenu.addEventListener('click', () => {
+                estadoMenu = 'abierto';
+                actualizarMenu();
+                ocultarMenu.focus();
             });
         }
 
