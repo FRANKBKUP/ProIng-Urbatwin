@@ -13,6 +13,16 @@
         <a class="btn" href="{{ route('geo.portal') }}"><x-icono n="mapa"/> Abrir visor</a>
     </header>
 
+    <section class="panel territorio-panel">
+        <div class="territorio-panel-titulo">
+            <div>
+                <h2>Lluvias en Piura · 26–29 de noviembre de 2026</h2>
+                <p>Recorre las mediciones de estaciones, compara los días y consulta los boletines de SENAMHI y COEN.</p>
+            </div>
+            <a class="btn-sec" href="{{ route('geo.portal', ['lluvia' => 'piura']) }}">Ver lluvias en Piura</a>
+        </div>
+    </section>
+
     <section class="territorio-metricas" aria-label="Resumen territorial">
         <article><span>Capas nacionales</span><strong>{{ count($resumenAtlas) }}</strong><small>{{ $total }} huellas históricas adicionales en el catálogo</small></article>
         <a href="{{ route('geo.lugares.index') }}"><span>Mis lugares</span><strong>{{ $lugares }}</strong><small>Ubicaciones guardadas en tu cuenta</small></a>

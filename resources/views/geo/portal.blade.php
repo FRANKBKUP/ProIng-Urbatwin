@@ -34,6 +34,7 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15a4 4 0 1 1 1-7 6 6 0 0 1 11 2 3 3 0 1 1 1 5M8 18l-1 2m5-2-1 2m5-2-1 2"/></svg>
                     Lluvia
                 </button>
+                <button class="btn-sec geo-episodio-boton" id="geo-lluvia-piura" type="button" aria-controls="geo-tiempo" aria-expanded="false">Piura · 26–29 nov.</button>
             </div>
             <details class="geo-map-tools geo-ajustes">
                 <summary>Mapa base y medidas</summary>
@@ -61,23 +62,29 @@
             <div id="geo-atlas-leyenda" class="geo-legend geo-legend-atlas" aria-label="Leyenda de la capa"></div>
             <div class="geo-tiempo" id="geo-tiempo" hidden>
                 <div class="geo-tiempo-cabecera">
-                    <strong>Lluvia en el mapa</strong>
+                    <strong id="geo-tiempo-titulo">Lluvia en el mapa</strong>
                     <button type="button" class="btn-sec" id="geo-cerrar-tiempo" aria-label="Cerrar mapa de precipitación">×</button>
                 </div>
                 <div class="geo-tiempo-modos" role="group" aria-label="Fuente de la animación">
+                    <button type="button" class="btn-sec" data-lluvia-modo="episodio" aria-pressed="false">Estaciones</button>
                     <button type="button" class="btn-sec" data-lluvia-modo="pronostico" aria-pressed="true">Pronóstico 24 h</button>
                     <button type="button" class="btn-sec" data-lluvia-modo="satelite" aria-pressed="false">Satélite reciente</button>
                 </div>
                 <p id="geo-tiempo-estado" role="status"></p>
                 <button type="button" class="btn-sec" id="geo-intentar-tiempo" hidden>Volver a consultar</button>
-                <div class="geo-tiempo-controles">
+                <div class="geo-tiempo-controles" id="geo-tiempo-controles" hidden>
                     <button type="button" class="btn-sec" id="geo-reproducir">Reproducir</button>
                     <label for="geo-hora"><output id="geo-hora-actual" for="geo-hora"></output></label>
                     <input id="geo-hora" type="range" min="0" max="0" value="0" step="1">
                 </div>
-                <p class="geo-tiempo-escala"><i aria-hidden="true"></i><span>Lluvia más suave → más intensa</span></p>
+                <p class="geo-tiempo-escala"><i aria-hidden="true"></i><span id="geo-tiempo-escala">Lluvia estimada · menor a mayor</span></p>
+                <p class="geo-lluvia-unidad" id="geo-tiempo-unidad">1 mm equivale a 1 litro de agua por m².</p>
+                <div class="geo-lluvia-acciones">
+                    <button type="button" class="btn-sec" id="geo-lluvia-datos" aria-haspopup="dialog" hidden>Ver datos y gráfico</button>
+                    <a id="geo-lluvia-boletin" href="#" target="_blank" rel="noopener noreferrer" hidden>Boletín de la medición</a>
+                </div>
                 <p class="geo-tiempo-nasa"><a href="https://worldview.earthdata.nasa.gov/" target="_blank" rel="noopener noreferrer">Ver escala satelital en NASA Worldview</a></p>
-                <label class="geo-tiempo-opacidad" for="geo-lluvia-opacidad">Intensidad del color <input type="range" id="geo-lluvia-opacidad" min="15" max="85" value="48"></label>
+                <label class="geo-tiempo-opacidad" for="geo-lluvia-opacidad">Opacidad de la capa <input type="range" id="geo-lluvia-opacidad" min="10" max="80" value="42"></label>
             </div>
         </section>
 
@@ -224,6 +231,17 @@
             </details>
         </aside>
     @include('geo.exploracion')
+    <dialog id="geo-lluvia-dialogo" class="atlas-dialogo geo-lluvia-dialogo" aria-labelledby="geo-lluvia-dialogo-titulo">
+        <header>
+            <div><h2 id="geo-lluvia-dialogo-titulo">Datos de lluvia</h2><p id="geo-lluvia-dialogo-periodo"></p></div>
+            <form method="dialog"><button class="btn-sec" type="submit">Cerrar</button></form>
+        </header>
+        <label id="geo-lluvia-punto-etiqueta" for="geo-lluvia-punto" hidden>Punto de pronóstico
+            <select id="geo-lluvia-punto"></select>
+        </label>
+        <div id="geo-lluvia-grafico"></div>
+        <footer id="geo-lluvia-fuentes"></footer>
+    </dialog>
     <dialog id="guia-visor" class="atlas-dialogo">
         <form method="dialog"><button class="btn-sec" aria-label="Cerrar guía">Cerrar</button></form>
         <h2>Cómo explorar el visor</h2>

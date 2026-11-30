@@ -177,7 +177,18 @@ function iniciarVisor() {
             botonPantalla.focus();
         }
     });
-    new ResizeObserver(() => mapa?.resize()).observe(visor.querySelector('.geo-viewport'));
+    const superficieMapa = visor.querySelector('.geo-viewport');
+    new ResizeObserver(() => mapa?.resize()).observe(superficieMapa);
+
+    function ajustarAltoMovil() {
+        const cabecera = superficieMapa.getBoundingClientRect().top + window.scrollY;
+        visor.style.setProperty('--geo-alto-disponible', Math.floor(window.innerHeight - cabecera - 8) + 'px');
+    }
+
+    const cambioCabecera = new ResizeObserver(ajustarAltoMovil);
+    for (const cabecera of document.querySelectorAll('#menu-principal, .workbar')) cambioCabecera.observe(cabecera);
+    window.addEventListener('resize', ajustarAltoMovil);
+    ajustarAltoMovil();
 
     if ('WebGL2RenderingContext' in window) {
         try {
@@ -204,11 +215,12 @@ function iniciarVisor() {
                 contextoMapa = iniciarContextoMapa(mapa, visor);
                 lluvia.conectar(mapa);
                 atlas = iniciarAtlas(mapa, visor, temas, cambiarModo, pedir,
-                    punto => contextoMapa(punto) ?? lluvia.inspeccionar(punto));
+                    punto => lluvia.inspeccionar(punto) ?? contextoMapa(punto));
                 exploracion.conectar();
                 iniciarPersonas(mapa, visor, (lon, lat) => enfocarPunto(lon, lat, 13, false), pedir);
                 dibujarCapa();
                 dibujarLugares();
+                lluvia.encuadrarSiActivo();
                 if (puntoActual) {
                     moverAlPunto(puntoActual);
                     analizarPunto(puntoActual);
@@ -235,8 +247,8 @@ function iniciarVisor() {
                     const lugar = elemento && lugares.find(item => item.id === elemento.properties.id);
                     if (lugar) {
                         enfocarLugar(lugar);
-                    } else {
-                        const objeto = contextoMapa?.(point) ?? lluvia.inspeccionar(point);
+                    } else if (!lluvia.abrirPunto(point)) {
+                        const objeto = contextoMapa?.(point);
                         enfocarPunto(lngLat.lng, lngLat.lat, mapa.getZoom(), true, objeto);
                         if (objeto?.url) abrirFicha();
                     }
