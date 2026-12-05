@@ -31,6 +31,8 @@ class ReportesCoenTest extends TestCaseConBD
 
         $this->actingAs($this->usuario('Consulta'))->getJson('/api/geo/actualidad')->assertOk()->assertJsonPath('disponible', true);
         $this->travel(4)->minutes();
+        $this->getJson('/api/geo/actualidad')->assertOk()
+            ->assertJsonPath('desactualizado', true)->assertJsonPath('disponible', true)->assertJsonCount(2, 'reportes');
         $this->getJson('/api/geo/actualidad')->assertOk()->assertJsonPath('disponible', false)->assertJsonCount(2, 'reportes');
         Http::assertSentCount(2);
     }

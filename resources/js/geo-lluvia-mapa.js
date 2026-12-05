@@ -62,6 +62,7 @@ export function iniciarLluviaMapa(visor, pedir) {
     const fuentes = el('lluvia-fuentes');
     const reducir = matchMedia('(prefers-reduced-motion: reduce)');
     const inicio = new URLSearchParams(window.location.search).get('lluvia');
+    const seriesConsultadas = new Map();
     let mapa, solicitud, reloj, refresco;
     let modo = 'satelite';
     let region = regionAtlas.value || 'PE';
@@ -190,6 +191,15 @@ export function iniciarLluviaMapa(visor, pedir) {
         mapa?.setLayoutProperty(capaMuestras, 'visibility', visible ? 'visible' : 'none');
     }
 
+    async function consultarPronostico(codigo, signal) {
+        const anterior = seriesConsultadas.get(codigo);
+        if (anterior && Date.now() - anterior.consultado < 5 * 60_000) return anterior.datos;
+        const url = visor.dataset.lluvia.replace('__producto__', 'mapa').replace('__codigo__', encodeURIComponent(codigo));
+        const datos = await pedir(url, { signal });
+        if (!datos.desactualizado && datos.pasos?.length) seriesConsultadas.set(codigo, { datos, consultado: Date.now() });
+        return datos;
+    }
+
     async function cargar(conservar = false) {
         pausar();
         solicitud?.abort();
@@ -215,7 +225,7 @@ export function iniciarLluviaMapa(visor, pedir) {
         try {
             const datos = modo === 'episodio' ? episodioPiura : satelite
                 ? await observaciones(satelite, control.signal)
-                : await pedir(visor.dataset.lluvia.replace('__producto__', 'mapa').replace('__codigo__', encodeURIComponent(region)), { signal: control.signal });
+                : await consultarPronostico(region, control.signal);
             if (control.signal.aborted) return;
             if (!datos.pasos?.length) throw new Error('sin datos');
             const seguirUltimo = satelite && fotograma === pasos.length - 1;
@@ -232,7 +242,8 @@ export function iniciarLluviaMapa(visor, pedir) {
             visor.classList.add('geo-lluvia-activa');
             if (satelite) {
                 const ultimo = pasos.at(-1);
-                estado.textContent = satelite.nombre + ' · última imagen: ' + (ultimo.etiqueta ?? fechaLocal(ultimo.fecha)) + '.';
+                estado.textContent = satelite.nombre + ' · última imagen: ' + (ultimo.etiqueta ?? fechaLocal(ultimo.fecha))
+                    + (datos.desactualizado ? ' · actualización pendiente.' : '.');
             }
             reintentar.hidden = !datos.desactualizado;
             hora.max = pasos.length - 1;
@@ -284,7 +295,7 @@ export function iniciarLluviaMapa(visor, pedir) {
                 'raster-fade-duration': reducir.matches ? 0 : 120,
                 'raster-resampling': 'linear',
             },
-        }, 'huella-oficial-relleno');
+        }, 'urbano-nombres-vias');
     }
 
     function opacidadSatelital(capa, alpha) {
@@ -462,7 +473,17 @@ export function iniciarLluviaMapa(visor, pedir) {
             dibujar((fotograma + 1) % pasos.length);
         }, duracion);
     });
-    hora.addEventListener('input', () => { pausar(); dibujar(Number(hora.value)); });
+    hora.addEventListener('input', () => {
+        pausar();
+        if (!capasSatelitales[modo]) dibujar(Number(hora.value));
+        else {
+            const paso = pasos[Number(hora.value)];
+            if (paso) hora.setAttribute('aria-valuetext', paso.etiqueta ?? fechaLocal(paso.fecha));
+        }
+    });
+    hora.addEventListener('change', () => {
+        if (capasSatelitales[modo]) dibujar(Number(hora.value));
+    });
     anterior.addEventListener('click', () => { pausar(); dibujar(fotograma - 1); });
     siguiente.addEventListener('click', () => { pausar(); dibujar(fotograma + 1); });
     dialogo.addEventListener('close', () => {

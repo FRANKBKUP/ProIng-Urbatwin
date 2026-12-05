@@ -2,7 +2,7 @@ import { LngLatBounds, Marker, Popup } from 'maplibre-gl';
 import { botonPersona } from './personas-mapa.js';
 import { incidentes } from './geo-evidencia.js';
 
-const peru = [[-81.35, -18.4], [-68.57, -0.02]];
+export const limitesPeru = [[-81.35, -18.4], [-68.57, -0.02]];
 const vacio = { type: 'FeatureCollection', features: [] };
 
 export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarObjeto) {
@@ -27,11 +27,13 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
     let moverAlCargarLimites = true;
     let claveAnterior = '';
     let zonaResaltada;
+    let lecturaPendiente = 0;
+    let punteroActual;
 
     mapa.addSource('atlas-limites', { type: 'geojson', data: vacio });
     mapa.addLayer({
         id: 'atlas-region-sensor', type: 'fill', source: 'atlas-limites',
-        paint: { 'fill-color': '#e7efe7', 'fill-opacity': .85 },
+        paint: { 'fill-opacity': 0 },
     }, 'urbano');
     mapa.addLayer({
         id: 'atlas-region-borde', type: 'line', source: 'atlas-limites',
@@ -66,12 +68,29 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
     perfiles.addEventListener('change', cargarPerfiles);
 
     mapa.on('mousemove', evento => {
-        if (el('medir').getAttribute('aria-pressed') === 'true') {
-            emergente.remove();
-            claveAnterior = '';
-            resaltarZona();
+        if (mapa.isMoving() || el('medir').getAttribute('aria-pressed') === 'true') {
+            if (lecturaPendiente || emergente.isOpen()) limpiarLectura();
             return;
         }
+        punteroActual = evento;
+        if (!lecturaPendiente) lecturaPendiente = requestAnimationFrame(mostrarLectura);
+    });
+    mapa.on('movestart', limpiarLectura);
+    mapa.getCanvas().addEventListener('mouseleave', limpiarLectura);
+    mapa.on('click', evento => {
+        if (!abierto || el('medir').getAttribute('aria-pressed') === 'true') return;
+        const detalle = leer(evento.point);
+        if (!detalle) return;
+        lectura.replaceChildren(dibujarLectura(detalle));
+    });
+
+    cargarProvincias();
+    actualizar(true);
+    return { encuadrar, fijar };
+
+    function mostrarLectura() {
+        lecturaPendiente = 0;
+        const evento = punteroActual;
         const objeto = inspeccionarObjeto(evento.point);
         const zona = abierto ? leer(evento.point) : null;
         resaltarZona(zona?.id);
@@ -90,22 +109,15 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
         }
         emergente.setLngLat(evento.lngLat);
         if (!emergente.isOpen()) emergente.addTo(mapa);
-    });
-    mapa.getCanvas().addEventListener('mouseleave', () => {
+    }
+
+    function limpiarLectura() {
+        cancelAnimationFrame(lecturaPendiente);
+        lecturaPendiente = 0;
         emergente.remove();
         claveAnterior = '';
         resaltarZona();
-    });
-    mapa.on('click', evento => {
-        if (!abierto || el('medir').getAttribute('aria-pressed') === 'true') return;
-        const detalle = leer(evento.point);
-        if (!detalle) return;
-        lectura.replaceChildren(dibujarLectura(detalle));
-    });
-
-    cargarProvincias();
-    actualizar(true);
-    return { encuadrar, fijar };
+    }
 
     function actualizar(inicial = false) {
         emergente.remove();
@@ -121,7 +133,7 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
         leyenda.replaceChildren();
         alCambiar(tema ? 'atlas' : 'huella', inicial);
         if (!abierto) {
-            if (inicial && tema) encuadrar();
+            if (inicial && tema) encuadrar(Boolean(region.value));
             cargarPerfiles();
             return;
         }
@@ -159,7 +171,7 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
         const guia = document.createElement('p');
         guia.textContent = 'Pasa el cursor sobre una zona. Haz clic o toca para mantener la lectura.';
         lectura.replaceChildren(guia);
-        if (inicial) encuadrar();
+        if (inicial) encuadrar(Boolean(region.value));
         cargarPerfiles();
     }
 
@@ -271,7 +283,7 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
         resaltar(distrito?.geometry);
         if (!distrito) {
             avisar(region.value ? 'Cargando límite departamental…' : '');
-            if (mover) mapa.fitBounds(peru, { padding, duration: 0, maxZoom: 7 });
+            if (mover) mapa.fitBounds(limitesPeru, { padding, duration: 0, maxZoom: 7 });
             return;
         }
         const zona = distrito.geometry;

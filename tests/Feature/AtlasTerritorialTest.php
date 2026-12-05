@@ -99,8 +99,11 @@ class AtlasTerritorialTest extends TestCaseConBD
         $url = '/api/geo/atlas/provincias/PIU01';
         $this->getJson($url)->assertUnauthorized();
         $this->actingAs($this->usuario('Consulta'))->getJson($url)->assertOk()
+            ->assertHeader('Cache-Control', 'max-age=900, private')
             ->assertJsonPath('departamento', 'PE-PIU')->assertJsonPath('geometria.type', 'MultiPolygon')
             ->assertJsonPath('limites', [[-80.9, -5.6], [-80.4, -5.2]]);
+        $this->getJson('/api/geo/atlas/limites')->assertOk()->assertHeader('Cache-Control', 'max-age=900, private')
+            ->assertJsonPath('features.0.properties.codigo', 'PE-PIU');
         $this->getJson('/api/geo/atlas/provincias/OTRA')->assertNotFound();
     }
 
@@ -229,6 +232,25 @@ class AtlasTerritorialTest extends TestCaseConBD
             ->assertJsonPath('desactualizado', true)
             ->assertJsonPath('consultado_en', $anterior['consultado_en'])
             ->assertJsonPath('pasos.0.muestras.0.mm', 3.2);
+        Http::assertSentCount(2);
+    }
+
+    public function test_el_mapa_responde_con_la_serie_guardada_antes_de_exponer_la_actualizacion(): void
+    {
+        $this->region();
+        Http::preventStrayRequests();
+        Http::fake(['https://api.open-meteo.com/v1/forecast*' => Http::sequence()
+            ->push(['hourly' => ['time' => ['2026-11-24T06:00'], 'precipitation' => [3.2]]])
+            ->push(['hourly' => ['time' => ['2026-11-24T06:00'], 'precipitation' => [5.4]]])]);
+        $this->actingAs($this->usuario('Consulta'));
+        $url = '/api/geo/lluvia/mapa/PE';
+
+        $this->getJson($url)->assertOk()->assertJsonPath('pasos.0.muestras.0.mm', 3.2);
+        $this->travel(21)->minutes();
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('desactualizado', true)->assertJsonPath('pasos.0.muestras.0.mm', 3.2);
+        $this->getJson($url)->assertOk()
+            ->assertJsonMissingPath('desactualizado')->assertJsonPath('pasos.0.muestras.0.mm', 5.4);
         Http::assertSentCount(2);
     }
 

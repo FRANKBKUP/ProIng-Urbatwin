@@ -15,7 +15,8 @@ class AtlasController extends Controller
 
     public function limites(): JsonResponse
     {
-        return response()->json(Cache::remember('atlas:limites:v1', now()->addMinutes(15), fn () => $this->atlas->limites()));
+        return response()->json(Cache::remember('atlas:limites:v1', now()->addMinutes(15), fn () => $this->atlas->limites()))
+            ->setPrivate()->setMaxAge(900);
     }
 
     public function tesela(string $tema, int $z, int $x, int $y): Response
@@ -28,7 +29,7 @@ class AtlasController extends Controller
 
     public function provincia(string $provincia): JsonResponse
     {
-        return response()->json($this->atlas->provincia($provincia));
+        return response()->json($this->atlas->provincia($provincia))->setPrivate()->setMaxAge(900);
     }
 
     public function distrito(string $ubigeo): JsonResponse

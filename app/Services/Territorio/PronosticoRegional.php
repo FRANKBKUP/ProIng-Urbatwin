@@ -19,24 +19,24 @@ class PronosticoRegional
 
     public function consultar(string $codigo): array
     {
-        $region = $this->referencia($codigo);
+        $datos = $this->diario($codigo, 3);
 
-        return $this->diario($region, $codigo, 3) + ['departamento' => $region->nombre];
+        return $datos + ['departamento' => $datos['lugar']];
     }
 
     public function pronostico(string $codigo): array
     {
-        return $this->diario($this->referencia($codigo), $codigo, 7);
+        return $this->diario($codigo, 7);
     }
 
     public function historico(string $codigo): array
     {
-        $lugar = $this->referencia($codigo);
         $ultimo = now(self::ZONA_HORARIA)->year - 1;
         $primero = $ultimo - 9;
         $clave = "lluvia:era5:v1:$codigo:$ultimo";
 
-        return $this->conCache($clave, 'anios', 43200, function () use ($lugar, $primero, $ultimo) {
+        return $this->conCache($clave, 'anios', 43200, function () use ($codigo, $primero, $ultimo) {
+            $lugar = $this->referencia($codigo);
             $datos = $this->pedir(self::ARCHIVO, $this->coordenadas($lugar) + [
                 'models' => 'era5',
                 'daily' => 'precipitation_sum',
@@ -66,9 +66,9 @@ class PronosticoRegional
 
     public function mapa(string $codigo): array
     {
-        abort_unless($codigo === 'PE' || DB::table('geo.departamentos')->where('codigo', $codigo)->exists(), 404);
-
         return $this->conCache("lluvia:mapa:v2:$codigo", 'pasos', 20, function () use ($codigo) {
+            abort_unless($codigo === 'PE' || DB::table('geo.departamentos')->where('codigo', $codigo)->exists(), 404);
+
             $puntos = $this->puntos($codigo === 'PE' ? 'geo.departamentos' : 'geo.provincias')
                 ->when($codigo !== 'PE', fn (Builder $consulta) => $consulta->where('departamento', $codigo))
                 ->orderBy('codigo')->limit(26)->get();
@@ -110,9 +110,10 @@ class PronosticoRegional
         });
     }
 
-    private function diario(object $lugar, string $codigo, int $horizonte): array
+    private function diario(string $codigo, int $horizonte): array
     {
-        return $this->conCache("lluvia:diaria:v1:$codigo:$horizonte", 'dias', 20, function () use ($lugar, $horizonte) {
+        return $this->conCache("lluvia:diaria:v1:$codigo:$horizonte", 'dias', 20, function () use ($codigo, $horizonte) {
+            $lugar = $this->referencia($codigo);
             $diario = $this->pedir(self::PRONOSTICO, $this->coordenadas($lugar) + [
                 'daily' => 'precipitation_sum,precipitation_probability_max',
                 'forecast_days' => $horizonte,
@@ -160,15 +161,30 @@ class PronosticoRegional
             return $anterior;
         }
 
+        $ultimo = Cache::get($clave.':ultimo');
+        if ($ultimo === null) {
+            return $this->actualizar($clave, $serie, $minutos, $cargar);
+        }
+
+        defer(function () use ($clave, $serie, $minutos, $cargar, $ultimo): void {
+            Cache::lock($clave.':actualizar', 20)->get(function () use ($clave, $serie, $minutos, $cargar, $ultimo): void {
+                if (Cache::missing($clave)) {
+                    $this->actualizar($clave, $serie, $minutos, $cargar, $ultimo);
+                }
+            });
+        }, $clave);
+
+        return $ultimo + ['desactualizado' => true];
+    }
+
+    private function actualizar(string $clave, string $serie, int $minutos, callable $cargar, ?array $ultimo = null): array
+    {
         $resultado = $cargar();
         $disponible = $resultado['disponible'] && $resultado[$serie] !== [];
         if ($disponible) {
             Cache::put($clave.':ultimo', $resultado, now()->addMinutes($minutos * 6));
-        } else {
-            $ultimo = Cache::get($clave.':ultimo');
-            if ($ultimo !== null) {
-                $resultado = $ultimo + ['desactualizado' => true];
-            }
+        } elseif ($ultimo !== null) {
+            $resultado = $ultimo + ['desactualizado' => true];
         }
         Cache::put($clave, $resultado, now()->addMinutes($disponible ? $minutos : 1));
 

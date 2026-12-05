@@ -2,28 +2,20 @@ import { AttributionControl, LngLat, LngLatBounds, Map, Marker, NavigationContro
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import '../css/geo.css';
-import { iniciarAtlas } from './atlas-mapa.js';
+import { iniciarAtlas, limitesPeru } from './atlas-mapa.js';
+import { capasCartografia, fuenteCartografia, respaldoCartografia } from './geo-cartografia.js';
 import { iniciarPersonas } from './personas-mapa.js';
 import { iniciarExploracion } from './geo-exploracion.js';
 import { iniciarContextoMapa } from './geo-contexto.js';
 import { iniciarLluviaMapa } from './geo-lluvia-mapa.js';
 import { iniciarObservatorio } from './geo-observatorio.js';
 
-const mapaBase = {
-    urbano: {
-        type: 'raster',
-        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-        tileSize: 256,
-        maxzoom: 19,
-        attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
-    },
-    satelite: {
-        type: 'raster',
-        tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg'],
-        tileSize: 256,
-        maxzoom: 14,
-        attribution: '<a href="https://cloudless.eox.at/license-non-commercial">EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2024)</a>',
-    },
+const sateliteBase = {
+    type: 'raster',
+    tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg'],
+    tileSize: 256,
+    maxzoom: 14,
+    attribution: '<a href="https://cloudless.eox.at/license-non-commercial">EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2024)</a>',
 };
 const terreno = {
     type: 'raster-dem',
@@ -42,26 +34,27 @@ if (visor) {
 }
 
 function estiloInicial(satelite) {
-    const fuentesBase = satelite ? mapaBase : { urbano: mapaBase.urbano };
     return {
         version: 8,
         glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
         sources: {
-            ...fuentesBase,
+            cartografia: fuenteCartografia,
+            ...(satelite ? { satelite: sateliteBase } : {}),
             cobertura: { type: 'geojson', data: vacio },
             peligro: { type: 'geojson', data: vacio },
             lugares: { type: 'geojson', data: vacio },
             medicion: { type: 'geojson', data: vacio },
         },
         layers: [
-            { id: 'fondo', type: 'background', paint: { 'background-color': '#dce7eb' } },
-            ...Object.keys(fuentesBase).map(id => ({ id, type: 'raster', source: id, layout: { visibility: id === 'urbano' ? 'visible' : 'none' },
-                paint: { 'raster-saturation': id === 'urbano' ? -0.45 : 0 } })),
+            { id: 'fondo', type: 'background', paint: { 'background-color': '#f4f3ec' } },
+            ...capasCartografia.filter(capa => capa.type !== 'symbol'),
+            ...(satelite ? [{ id: 'satelite', type: 'raster', source: 'satelite', layout: { visibility: 'none' } }] : []),
             { id: 'cobertura-borde', type: 'line', source: 'cobertura', paint: {
                 'line-color': '#27475d', 'line-width': 2, 'line-dasharray': [3, 2],
             } },
             { id: 'peligro-relleno', type: 'fill', source: 'peligro', paint: { 'fill-color': '#26c2e7', 'fill-opacity': 0.48 } },
             { id: 'peligro-borde', type: 'line', source: 'peligro', paint: { 'line-color': '#075575', 'line-width': 1.1 } },
+            ...capasCartografia.filter(capa => capa.type === 'symbol'),
             { id: 'puntos-lugares', type: 'circle', source: 'lugares', paint: {
                 'circle-color': '#7c3cb5', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2, 'circle-radius': 6,
             } },
@@ -102,11 +95,14 @@ function iniciarVisor() {
     let carga = null;
     let consulta = null;
     let cargaLugares = null;
+    let lugaresCargados = false;
     let lugares = [];
     let avataresDelGrupo = [];
     let grupoEncuadrado = '';
     let marcador = null;
     let mapaListo = false;
+    let respaldoActivo = false;
+    let erroresCartografia = 0;
     let mapa = null;
     let puntosMedidos = [];
     let focoPendiente = visor.dataset.lugar;
@@ -184,7 +180,11 @@ function iniciarVisor() {
         }
     });
     const superficieMapa = visor.querySelector('.geo-viewport');
-    new ResizeObserver(() => mapa?.resize()).observe(superficieMapa);
+    let redimensionar = 0;
+    new ResizeObserver(() => {
+        cancelAnimationFrame(redimensionar);
+        redimensionar = requestAnimationFrame(() => mapa?.resize());
+    }).observe(superficieMapa);
 
     function ajustarAltoMovil() {
         const cabecera = superficieMapa.getBoundingClientRect().top + window.scrollY;
@@ -192,7 +192,7 @@ function iniciarVisor() {
     }
 
     const cambioCabecera = new ResizeObserver(ajustarAltoMovil);
-    for (const cabecera of document.querySelectorAll('#menu-principal, .workbar')) cambioCabecera.observe(cabecera);
+    for (const cabecera of document.querySelectorAll('#menu-principal, .workbar, .geo-rutas')) cambioCabecera.observe(cabecera);
     window.addEventListener('resize', ajustarAltoMovil);
     ajustarAltoMovil();
 
@@ -201,8 +201,8 @@ function iniciarVisor() {
             setWorkerUrl(workerUrl);
             mapa = new Map({
                 container: 'mapa-geo',
-                center: centroPiura,
-                zoom: 11,
+                bounds: limitesPeru,
+                fitBoundsOptions: { padding: 48, maxZoom: 7 },
                 maxPitch: 65,
                 maxZoom: 19,
                 renderWorldCopies: false,
@@ -222,11 +222,22 @@ function iniciarVisor() {
                 }
                 contextoMapa = iniciarContextoMapa(mapa, visor);
                 lluvia.conectar(mapa);
-                observatorio.conectar(mapa);
                 atlas = iniciarAtlas(mapa, visor, temas, cambiarModo, pedir,
                     punto => lluvia.inspeccionar(punto) ?? contextoMapa(punto));
+                observatorio.conectar(mapa);
                 exploracion.conectar();
-                iniciarPersonas(mapa, visor, (lon, lat) => enfocarPunto(lon, lat, 13, false), pedir);
+                const mostrarEquipo = el('equipo-visible');
+                const panelPersonas = mostrarEquipo.closest('details');
+                const cargarEquipo = () => iniciarPersonas(mapa, visor, (lon, lat) => enfocarPunto(lon, lat, 13, false), pedir);
+                if (panelPersonas.open || mostrarEquipo.checked) cargarEquipo();
+                else {
+                    const abrirPanel = () => {
+                        if (!panelPersonas.open) return;
+                        panelPersonas.removeEventListener('toggle', abrirPanel);
+                        cargarEquipo();
+                    };
+                    panelPersonas.addEventListener('toggle', abrirPanel);
+                }
                 dibujarCapa();
                 dibujarLugares();
                 lluvia.encuadrarSiActivo(atlas.encuadrar);
@@ -244,8 +255,10 @@ function iniciarVisor() {
                         aviso('El proveedor de elevación no respondió. El visor volvió a 2D.');
                     }
                     if (curvas.checked) el('capas-estado').textContent = 'El proveedor de elevación no pudo entregar algunas teselas.';
+                } else if (base.value === 'urbano' && !respaldoActivo && sourceId === 'cartografia') {
+                    if (error?.url?.endsWith('/planet') || ++erroresCartografia >= 3) activarRespaldo();
                 } else if (sourceId === base.value || /openstreetmap\.org|maps\.eox\.at/.test(error?.url ?? '')) {
-                    aviso('Algunas teselas no están disponibles. La capa de inundación sigue operativa.');
+                    aviso('Algunas teselas del mapa base no están disponibles.');
                 }
             });
             mapa.on('click', ({ lngLat, point }) => {
@@ -318,7 +331,11 @@ function iniciarVisor() {
     }
 
     if (visor.dataset.modo === 'huella') cargarCapa();
-    cargarLugares();
+    const panelLugares = grupo.closest('details');
+    if (panelLugares.open || focoPendiente || grupo.value) cargarLugares();
+    panelLugares.addEventListener('toggle', () => {
+        if (panelLugares.open && !lugaresCargados && !cargaLugares) cargarLugares();
+    });
 
     function aviso(mensaje) {
         avisoMapa.textContent = mensaje;
@@ -326,10 +343,22 @@ function iniciarVisor() {
     }
 
     function cambiarBase() {
-        for (const id of Object.keys(mapaBase)) {
-            if (mapa.getLayer(id)) mapa.setLayoutProperty(id, 'visibility', base.value === id ? 'visible' : 'none');
-        }
+        const visibles = (id, mostrar) => {
+            if (mapa.getLayer(id)) mapa.setLayoutProperty(id, 'visibility', mostrar ? 'visible' : 'none');
+        };
+        for (const capa of capasCartografia) visibles(capa.id, base.value === 'urbano' && !respaldoActivo);
+        visibles('urbano-respaldo', base.value === 'urbano' && respaldoActivo);
+        visibles('satelite', base.value === 'satelite');
         aviso('');
+    }
+
+    function activarRespaldo() {
+        respaldoActivo = true;
+        mapa.addSource('urbano-respaldo', respaldoCartografia);
+        mapa.addLayer({ id: 'urbano-respaldo', type: 'raster', source: 'urbano-respaldo',
+            paint: { 'raster-saturation': -.45 } }, 'urbano');
+        cambiarBase();
+        aviso('Cartografía de respaldo activa.');
     }
 
     function cambiarModo(modo, inicial = false) {
@@ -624,23 +653,27 @@ function iniciarVisor() {
 
     async function cargarLugares() {
         grupoEncuadrado = '';
+        lugaresCargados = false;
         cargaLugares?.abort();
         const control = new AbortController();
         cargaLugares = control;
         const url = new URL(visor.dataset.lugares);
         if (grupo.value) url.searchParams.set('grupo', grupo.value);
         const lista = el('lista-lugares');
-        lista.replaceChildren();
+        lista.textContent = 'Cargando ubicaciones…';
         lugares = [];
         dibujarLugares();
         try {
             const datos = await pedir(url, { signal: control.signal });
             if (control.signal.aborted) return;
             lugares = datos.lugares;
+            lugaresCargados = true;
             mostrarLugares();
             dibujarLugares();
         } catch (error) {
             if (error.name !== 'AbortError') lista.textContent = 'No se pudieron cargar las ubicaciones.';
+        } finally {
+            if (cargaLugares === control) cargaLugares = null;
         }
     }
 

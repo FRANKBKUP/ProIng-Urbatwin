@@ -13,7 +13,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libicu-dev libpq-dev unzip \
     && docker-php-ext-install -j "$(nproc)" intl pdo_pgsql \
     && rm -rf /var/lib/apt/lists/* \
-    && a2enmod rewrite setenvif \
+    && a2enmod rewrite setenvif headers \
     && sed -i 's/^Listen 80$/Listen 10000/' /etc/apache2/ports.conf \
     && sed -i -e 's/<VirtualHost \*:80>/<VirtualHost *:10000>/' \
         -e 's|DocumentRoot /var/www/html$|DocumentRoot /var/www/html/public|' \
@@ -33,6 +33,11 @@ SetEnvIf X-Forwarded-Proto "^https$" HTTPS=on
     AllowOverride All
     Options -Indexes
     Require all granted
+</Directory>
+<Directory /var/www/html/public/build/assets>
+    <FilesMatch "-[A-Za-z0-9_-]{8}\.[A-Za-z0-9]+$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
 </Directory>
 APACHE
 a2enconf urbantwin

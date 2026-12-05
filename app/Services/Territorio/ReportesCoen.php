@@ -10,20 +10,40 @@ use SimpleXMLElement;
 
 class ReportesCoen
 {
+    private const CONSULTA = 'coen:consulta:v1';
+
+    private const REPORTES = 'coen:reportes:v1';
+
     private const RSS = 'https://portal.indeci.gob.pe/emergencias/feed/';
 
     /**
-     * @return array{reportes: list<array{url: string, titulo: string, corte: string, region: string, tipo: string}>, consultado_en: ?string, disponible: bool}
+     * @return array{reportes: list<array{url: string, titulo: string, corte: string, region: string, tipo: string}>, consultado_en: ?string, disponible: bool, desactualizado?: bool}
      */
     public function consultar(): array
     {
-        return Cache::remember('coen:consulta:v1', 180, fn (): array => $this->actualizar());
+        $consulta = Cache::get(self::CONSULTA);
+        if ($consulta !== null) {
+            return $consulta;
+        }
+
+        $previo = Cache::get(self::REPORTES);
+        if ($previo === null) {
+            return $this->actualizar();
+        }
+
+        defer(function () use ($previo): void {
+            Cache::lock(self::CONSULTA.':actualizar', 12)->get(function () use ($previo): void {
+                if (Cache::missing(self::CONSULTA)) {
+                    $this->actualizar($previo);
+                }
+            });
+        }, self::CONSULTA);
+
+        return $previo + ['disponible' => true, 'desactualizado' => true];
     }
 
-    private function actualizar(): array
+    private function actualizar(array $previo = ['reportes' => [], 'consultado_en' => null]): array
     {
-        $previo = Cache::get('coen:reportes:v1', ['reportes' => [], 'consultado_en' => null]);
-
         try {
             $respuesta = Http::accept('application/rss+xml')->connectTimeout(2)->timeout(4)->get(self::RSS);
             $nuevos = $respuesta->ok() ? $this->leer($respuesta->body()) : null;
@@ -31,18 +51,20 @@ class ReportesCoen
             $nuevos = null;
         }
 
-        if ($nuevos === null) {
-            return $previo + ['disponible' => false];
+        $datos = $previo;
+        if ($nuevos !== null) {
+            $datos = [
+                'reportes' => collect($nuevos)->concat($previo['reportes'])->sortByDesc('corte')
+                    ->unique('url')->take(90)->values()->all(),
+                'consultado_en' => now('America/Lima')->toIso8601String(),
+            ];
+            Cache::put(self::REPORTES, $datos, now()->addDays(30));
         }
 
-        $datos = [
-            'reportes' => collect($nuevos)->concat($previo['reportes'])->sortByDesc('corte')
-                ->unique('url')->take(90)->values()->all(),
-            'consultado_en' => now('America/Lima')->toIso8601String(),
-        ];
-        Cache::put('coen:reportes:v1', $datos, now()->addDays(30));
+        $datos['disponible'] = $nuevos !== null;
+        Cache::put(self::CONSULTA, $datos, 180);
 
-        return $datos + ['disponible' => true];
+        return $datos;
     }
 
     /**

@@ -3,31 +3,32 @@ import { huellaPiura, incidentes } from './geo-evidencia.js';
 const capasAgua = ['agua-interior', 'cauce-linea', 'agua-nombre', 'agua-nombre-linea', 'lago-titicaca'];
 const capasHuella = ['huella-oficial-linea', 'huella-oficial-relleno'];
 const tipoAgua = { lake: 'Lago o laguna', river: 'Río', canal: 'Canal', stream: 'Quebrada o arroyo', pond: 'Estanque' };
+const vacio = { type: 'FeatureCollection', features: [] };
 
 export function iniciarContextoMapa(mapa, visor) {
     const el = id => visor.querySelector('#geo-' + id);
     const agua = el('agua');
     const reportes = el('incidentes');
     const nombre = ['coalesce', ['get', 'name:es'], ['get', 'name'], ''];
+    let cargaHuella;
 
-    mapa.addSource('hidrografia', { type: 'vector', url: 'https://tiles.openfreemap.org/planet' });
     mapa.addLayer({
-        id: 'agua-interior', type: 'fill', source: 'hidrografia', 'source-layer': 'water', minzoom: 6,
+        id: 'agua-interior', type: 'fill', source: 'cartografia', 'source-layer': 'water', minzoom: 6,
         filter: ['match', ['get', 'class'], ['ocean', 'swimming_pool', 'dock'], false, true],
         paint: { 'fill-color': '#36a7c1', 'fill-opacity': .2, 'fill-outline-color': '#37849c' },
     }, 'puntos-lugares');
     mapa.addLayer({
-        id: 'cauce-linea', type: 'line', source: 'hidrografia', 'source-layer': 'waterway', minzoom: 7,
+        id: 'cauce-linea', type: 'line', source: 'cartografia', 'source-layer': 'waterway', minzoom: 7,
         paint: { 'line-color': '#1986ad', 'line-opacity': .69, 'line-width': ['interpolate', ['linear'], ['zoom'], 7, .65, 13, 1.8] },
     }, 'puntos-lugares');
     mapa.addLayer({
-        id: 'agua-nombre', type: 'symbol', source: 'hidrografia', 'source-layer': 'water_name', minzoom: 7,
+        id: 'agua-nombre', type: 'symbol', source: 'cartografia', 'source-layer': 'water_name', minzoom: 7,
         filter: ['==', ['geometry-type'], 'Point'],
         layout: { 'text-field': nombre, 'text-font': ['Noto Sans Regular'], 'text-size': 12 },
         paint: { 'text-color': '#0c5579', 'text-halo-color': '#ecfbff', 'text-halo-width': 1.3 },
     }, 'puntos-lugares');
     mapa.addLayer({
-        id: 'agua-nombre-linea', type: 'symbol', source: 'hidrografia', 'source-layer': 'water_name', minzoom: 7,
+        id: 'agua-nombre-linea', type: 'symbol', source: 'cartografia', 'source-layer': 'water_name', minzoom: 7,
         filter: ['==', ['geometry-type'], 'LineString'],
         layout: { 'symbol-placement': 'line', 'text-field': nombre, 'text-font': ['Noto Sans Regular'], 'text-size': 12 },
         paint: { 'text-color': '#0c5579', 'text-halo-color': '#ecfbff', 'text-halo-width': 1.3 },
@@ -37,7 +38,7 @@ export function iniciarContextoMapa(mapa, visor) {
     });
     mapa.addLayer({ id: 'lago-titicaca', type: 'fill', source: 'lago-titicaca', minzoom: 6,
         paint: { 'fill-color': '#16758c', 'fill-opacity': .001 } }, 'puntos-lugares');
-    mapa.addSource('huella-oficial', { type: 'geojson', data: visor.dataset.huella,
+    mapa.addSource('huella-oficial', { type: 'geojson', data: vacio,
         attribution: '<a href="https://mapping.emergency.copernicus.eu/activations/EMSR199/">Copernicus EMS · EMSR199 (2017)</a>',
     });
     mapa.addLayer({ id: 'huella-oficial-relleno', type: 'fill', source: 'huella-oficial', minzoom: 8,
@@ -76,7 +77,11 @@ export function iniciarContextoMapa(mapa, visor) {
         return (reportes.checked || visor.dataset.archivoMapa === 'huella') && !aguaSatelital;
     };
     const actualizarHuella = () => {
-        for (const id of capasHuella) mapa.setLayoutProperty(id, 'visibility', huellaVisible() ? 'visible' : 'none');
+        const visible = huellaVisible();
+        if (visible && !cargaHuella) {
+            cargaHuella = mapa.getSource('huella-oficial').setData(visor.dataset.huella).catch(() => { cargaHuella = null; });
+        }
+        for (const id of capasHuella) mapa.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
     };
     reportes.addEventListener('change', actualizarHuella);
     visor.addEventListener('lluvia:visualizacion', actualizarHuella);

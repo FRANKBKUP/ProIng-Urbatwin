@@ -3,7 +3,15 @@
 @section('modo', 'modo-portal')
 
 @section('barra-superior')
-    <div class="geo-toolbar"><div><h1>Visor de lluvias</h1></div></div>
+    <div class="geo-toolbar">
+        <div>
+            <h1>Visor de lluvias</h1>
+            <p>Precipitación e impactos en Perú</p>
+        </div>
+        <button class="btn-sec geo-guia" type="button" data-abrir-dialogo="guia-visor" aria-label="Cómo usar el visor" title="Cómo usar el visor">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.2 2.2 0 0 1 4.4.3c0 1.6-2.2 2-2.2 3.5M12 16h.01"/></svg>
+        </button>
+    </div>
 @endsection
 
 @push('estilos')
@@ -26,8 +34,14 @@
                 <button class="btn-sec" type="button" data-observatorio="historico" aria-pressed="false" aria-controls="geo-observatorio">Histórico</button>
             </div>
             <div class="geo-rutas-acciones">
-                <button class="btn-sec" type="button" id="geo-pronostico-abrir" aria-haspopup="dialog" disabled>Pronóstico 24 h</button>
-                <button class="btn-sec" type="button" data-abrir-dialogo="guia-visor">Cómo usar</button>
+                <button class="btn-sec geo-accion-lluvia" id="geo-lluvia-abrir" type="button" aria-controls="geo-tiempo" aria-expanded="false" disabled>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15a4 4 0 1 1 1-7 6 6 0 0 1 11 2 3 3 0 1 1 1 5M8 18l-1 2m5-2-1 2m5-2-1 2"/></svg>
+                    <span>Mapa de lluvias</span>
+                </button>
+                <button class="btn-sec" type="button" id="geo-pronostico-abrir" aria-haspopup="dialog" disabled>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 4 1 5-6M16 6h4v4"/></svg>
+                    <span>Pronóstico 24 h</span>
+                </button>
             </div>
         </nav>
         <section class="geo-viewport" aria-label="Mapa interactivo">
@@ -40,10 +54,6 @@
                 <button class="btn-sec" id="geo-pantalla" type="button" aria-pressed="false" aria-label="Pantalla completa">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
                     <span>Pantalla completa</span>
-                </button>
-                <button class="btn-sec" id="geo-lluvia-abrir" type="button" aria-controls="geo-tiempo" aria-expanded="false" disabled>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15a4 4 0 1 1 1-7 6 6 0 0 1 11 2 3 3 0 1 1 1 5M8 18l-1 2m5-2-1 2m5-2-1 2"/></svg>
-                    Mapa de lluvias
                 </button>
             </div>
             <details class="geo-map-tools geo-ajustes">
@@ -64,6 +74,7 @@
             </details>
             <p id="geo-mapa-estado" class="geo-mapa-estado" role="status">Cargando mapa…</p>
             <p id="geo-ambito-reporte" class="geo-ambito-reporte" role="status" hidden></p>
+            <p id="geo-regiones-reportes" class="geo-regiones-reportes" hidden><i aria-hidden="true"></i> Regiones con reportes</p>
             <button type="button" class="btn geo-boton-punto" id="geo-ver-punto" aria-haspopup="dialog" hidden>Ver ficha del punto</button>
             <p id="geo-medida" class="geo-medida" role="status" hidden></p>
             <div class="geo-legend geo-legend-huella" aria-label="Leyenda de huellas">
@@ -125,22 +136,27 @@
         <button class="geo-panel-fondo" id="geo-panel-fondo" type="button" aria-label="Cerrar explorador" tabindex="-1" hidden></button>
         <aside class="panel geo-panel" id="geo-panel-lectura" aria-labelledby="geo-panel-reporte-titulo">
             <div class="atlas-panel-cabecera">
-                <div><h2 id="geo-panel-reporte-titulo">Actualidad</h2></div>
+                <h2 id="geo-panel-reporte-titulo">Actualidad</h2>
                 <div class="geo-panel-acciones">
                     <button type="button" class="btn-sec" id="geo-cerrar-panel" aria-label="Ocultar reportes">×</button>
                 </div>
             </div>
-            <label class="geo-region-reportes" for="geo-region">Región
-                <select id="geo-region">
-                    <option value="">Todo el Perú</option>
-                    @foreach($departamentosAtlas as $departamento)
-                        <option value="{{ $departamento->codigo }}">{{ $departamento->nombre }}</option>
-                    @endforeach
-                </select>
-            </label>
+            <div class="geo-region-reportes">
+                <label for="geo-region">Región
+                    <select id="geo-region">
+                        <option value="">Todo el Perú</option>
+                        @foreach($departamentosAtlas as $departamento)
+                            <option value="{{ $departamento->codigo }}">{{ $departamento->nombre }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                @if($departamentosAtlas->contains(fn ($departamento) => $departamento->nombre === 'Piura'))
+                    <button class="btn-sec" id="geo-ir-piura" type="button" aria-label="Ver Piura">Piura</button>
+                @endif
+            </div>
             @include('geo.observatorio')
             <details class="geo-detalle geo-capas">
-            <summary>Opciones del atlas</summary>
+            <summary>Capas de referencia</summary>
             <label for="geo-tema">Dato territorial</label>
             <select id="geo-tema">
                 @foreach($temasAtlas as $tema)

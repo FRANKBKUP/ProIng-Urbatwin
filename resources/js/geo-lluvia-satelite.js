@@ -2,6 +2,7 @@ const gibs = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best';
 const hora = 60 * 60_000;
 const dia = 24 * hora;
 const formatoDia = new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dominiosConsultados = new Map();
 
 const lluvia = {
     nombre: 'NASA GPM IMERG',
@@ -65,14 +66,26 @@ export function fechasSatelitales(dominio, capa, ahora = Date.now()) {
 }
 
 export async function observaciones(capa, signal) {
+    signal.throwIfAborted();
+    const anterior = dominiosConsultados.get(capa.capa);
+    if (anterior && Date.now() - anterior.consultado < 5 * 60_000) return { pasos: anterior.pasos };
     const parametros = new URLSearchParams({
         SERVICE: 'WMTS', REQUEST: 'DescribeDomains', VERSION: '1.0.0',
         LAYER: capa.capa, TILEMATRIXSET: matriz(capa),
     });
-    const espera = AbortSignal.any([signal, AbortSignal.timeout(15_000)]);
-    const respuesta = await fetch(gibs + '/wmts.cgi?' + parametros, { signal: espera, credentials: 'omit' });
-    if (!respuesta.ok) throw new Error('NASA');
-    const xml = new DOMParser().parseFromString(await respuesta.text(), 'application/xml');
-    const dominio = [...xml.getElementsByTagNameNS('*', 'Domain')].map(nodo => nodo.textContent).join(',');
-    return { pasos: fechasSatelitales(dominio, capa) };
+    const espera = AbortSignal.any([signal, AbortSignal.timeout(8_000)]);
+    try {
+        const respuesta = await fetch(gibs + '/wmts.cgi?' + parametros, { signal: espera, credentials: 'omit' });
+        if (!respuesta.ok) throw new Error('NASA');
+        const xml = new DOMParser().parseFromString(await respuesta.text(), 'application/xml');
+        const dominio = [...xml.getElementsByTagNameNS('*', 'Domain')].map(nodo => nodo.textContent).join(',');
+        const pasos = fechasSatelitales(dominio, capa);
+        if (!pasos.length) throw new Error('NASA no reportó imágenes disponibles');
+        dominiosConsultados.set(capa.capa, { pasos, consultado: Date.now() });
+        return { pasos };
+    } catch (error) {
+        signal.throwIfAborted();
+        if (anterior && Date.now() - anterior.consultado < hora) return { pasos: anterior.pasos, desactualizado: true };
+        throw error;
+    }
 }
