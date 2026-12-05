@@ -125,7 +125,6 @@
     .geo-map-tools select, .geo-map-tools .btn-sec { min-height: 2.65rem; }
     .geo-map-tools select { min-width: 0; max-width: 100%; }
     .geo-legend { left: .35rem; max-width: calc(100% - 1.8rem); padding: .3rem .45rem; }
-    .geo-mapa-estado { top: auto; bottom: 5.5rem; }
     .geo-panel { padding: .75rem; }
 }
 @media (max-width: 375px) {
@@ -203,63 +202,73 @@
 .geo-anual-barra { height: .42rem; border-radius: .3rem; background: linear-gradient(to right, var(--atlas-acento) var(--anual), transparent var(--anual)); }
 .geo-boton-punto { position: absolute; z-index: 2; bottom: 5.3rem; right: .6rem; box-shadow: 0 3px 12px #0b284545; }
 .geo-tiempo {
-    position: absolute;
-    z-index: 2;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    right: .6rem;
-    bottom: 1.65rem;
-    width: min(27rem, max(20rem, 52%), calc(100% - 1.2rem));
-    max-height: min(31rem, 62%);
     overflow: hidden;
     border: 1px solid var(--atlas-borde);
-    border-radius: .95rem;
+    border-radius: .85rem;
     color: var(--atlas-tinta);
     background: var(--atlas-superficie);
-    box-shadow: 0 8px 28px #0b28454a;
 }
+.geo-lluvia-abierta :is(.geo-panel, .geo-panel-fondo, #geo-ampliar, .geo-ambito-reporte) { display: none; }
 .geo-tiempo-cabecera {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: .6rem;
-    padding: .6rem .8rem;
-    background: #12374f;
-    color: #fff;
+    padding: .8rem .88rem;
+    border-bottom: 1px solid var(--atlas-borde);
+    background: linear-gradient(150deg, var(--atlas-destacado), var(--atlas-superficie));
 }
-.geo-tiempo-cabecera p { margin: 0 0 .08rem; color: #bad8e8; font-size: .72rem; }
-.geo-tiempo-cabecera h2 { margin: 0; font-size: 1.03rem; line-height: 1.25; }
-.geo-tiempo #geo-cerrar-tiempo { min-width: 2.2rem; padding: .15rem; color: #fff; border-color: #769aac; background: #234b64; font-size: 1.15rem; }
-.geo-tiempo-cuerpo { padding: .65rem .8rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.geo-tiempo-ubicacion { display: flex; flex-wrap: wrap; gap: .45rem; align-items: end; }
-.geo-tiempo-ubicacion label { flex: 1 1 7rem; min-width: 0; display: grid; gap: .22rem; margin: 0; font-size: .76rem; color: var(--atlas-suave); }
-.geo-tiempo-ubicacion select { min-width: 0; width: 100%; min-height: 2.45rem; padding-block: .3rem; }
-.geo-tiempo-ubicacion .btn-sec { min-height: 2.45rem; font-size: .77rem; }
-.geo-tiempo-modos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .32rem; margin-top: .55rem; }
-.geo-tiempo-modos .btn-sec { display: block; padding: .35rem .25rem; min-height: 2.2rem; font-size: .77rem; text-align: center; }
-.geo-tiempo-modos .btn-sec[aria-pressed="true"] { color: var(--atlas-tinta); background: var(--atlas-destacado); border-color: var(--atlas-acento); font-weight: 750; }
-.geo-tiempo #geo-tiempo-estado, .geo-tiempo #geo-tiempo-error-mapa { font-size: .75rem; margin: .45rem 0; color: var(--atlas-suave); line-height: 1.35; }
+.geo-tiempo-cabecera p { margin: 0 0 .12rem; color: var(--atlas-suave); font-size: .76rem; }
+.geo-tiempo-cabecera h2 { margin: 0; font-size: 1.21rem; line-height: 1.2; letter-spacing: -.025em; }
+.geo-tiempo-cabecera h2:focus { outline: none; }
+.geo-tiempo #geo-cerrar-tiempo {
+    min-height: 2.75rem;
+    padding: .35rem .58rem;
+    color: var(--atlas-tinta);
+    border-color: var(--geo-control-borde);
+    background: var(--atlas-superficie);
+    font-size: .83rem;
+}
+.geo-tiempo-cuerpo { min-height: 0; padding: .82rem .88rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.geo-tiempo-modos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; margin-bottom: .55rem; }
+.modo-portal .geo-tiempo-modos .btn-sec {
+    display: block;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: .38rem .24rem;
+    border-color: var(--geo-control-borde);
+    font-size: .78rem;
+    line-height: 1.2;
+}
+.modo-portal .geo-tiempo-modos .btn-sec[aria-pressed="true"] { color: #fff; border-color: var(--geo-control-activo); background: var(--geo-control-activo); }
+.geo-tiempo #geo-tiempo-estado, .geo-tiempo #geo-tiempo-error-mapa { margin: .5rem 0 .62rem; color: var(--atlas-suave); font-size: .78rem; line-height: 1.38; }
 .geo-tiempo #geo-tiempo-error-mapa { font-weight: 700; }
-.geo-tiempo-controles { display: flex; align-items: center; gap: .3rem .6rem; flex-wrap: wrap; padding: .35rem 0; font-size: .76rem; }
-.geo-tiempo-controles output { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
-.geo-tiempo-fotogramas { display: flex; gap: .28rem; align-items: center; }
-.geo-tiempo-fotogramas .btn-sec { padding: .24rem .45rem; min-height: 2rem; font-size: .77rem; }
-.geo-tiempo-fotogramas button[aria-label] { min-width: 2rem; font-size: 1.05rem; }
-.geo-tiempo-fotogramas button:disabled { opacity: .48; }
-.geo-tiempo input[type="range"] { padding: 0; width: 100%; min-height: 1.65rem; accent-color: var(--atlas-acento); }
-.geo-tiempo-escala {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .36rem .65rem;
-    margin: .08rem 0 .25rem;
-    padding: .45rem .5rem;
-    list-style: none;
-    border: 1px solid var(--atlas-borde);
-    border-radius: .45rem;
-    font-size: .72rem;
-}
-.geo-tiempo-escala li { display: flex; align-items: center; gap: .27rem; }
-.geo-tiempo-escala i { width: .69rem; height: .69rem; border: 1px solid #1e405c60; border-radius: .18rem; }
+.geo-tiempo-lectura { padding: .58rem .64rem; border-radius: .6rem; border: 1px solid var(--atlas-borde); background: var(--atlas-destacado); }
+.geo-tiempo-lectura h3 { margin: 0 0 .34rem; font-size: .8rem; }
+.geo-tiempo-escala { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .36rem .5rem; list-style: none; margin: 0; padding: 0; font-size: .75rem; }
+.geo-tiempo-escala li { display: flex; align-items: center; gap: .32rem; line-height: 1.2; }
+.geo-tiempo-escala i { flex: 0 0 .76rem; height: .76rem; border: 1px solid #1e405c60; border-radius: .18rem; }
+.geo-tiempo-lectura .geo-lluvia-unidad { margin: .45rem 0 0; font-size: .75rem; line-height: 1.35; }
+.geo-tiempo-controles { display: grid; gap: .34rem; margin: .66rem 0; padding: .58rem .64rem; border: 1px solid var(--atlas-borde); border-radius: .6rem; }
+.geo-tiempo-fecha { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .5rem; align-items: baseline; }
+.geo-tiempo-fecha label { color: var(--atlas-suave); font-size: .76rem; font-weight: 650; }
+.geo-tiempo-fecha output { font-size: .85rem; font-variant-numeric: tabular-nums; font-weight: 740; }
+.geo-tiempo-fotogramas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; }
+.geo-tiempo-fotogramas .btn-sec { min-height: 2.75rem; padding-inline: .25rem; border-color: var(--geo-control-borde); font-size: .79rem; }
+.geo-tiempo-fotogramas #geo-reproducir { color: #fff; background: var(--geo-control-activo); border-color: var(--geo-control-activo); }
+.geo-tiempo-fotogramas button:disabled { opacity: .5; }
+.geo-tiempo input[type="range"] { padding: 0; width: 100%; min-height: 1.7rem; accent-color: var(--atlas-acento); }
+.geo-tiempo-ubicacion { display: flex; flex-wrap: wrap; gap: .45rem; align-items: end; margin-top: .62rem; }
+.geo-tiempo-ubicacion label { flex: 1 1 7rem; min-width: 0; display: grid; gap: .22rem; margin: 0; font-size: .76rem; color: var(--atlas-suave); }
+.geo-tiempo-ubicacion select { min-width: 0; width: 100%; min-height: 2.75rem; padding-block: .3rem; }
+.geo-tiempo-ubicacion .btn-sec { min-height: 2.75rem; font-size: .79rem; }
+.geo-tiempo #geo-lluvia-datos, .geo-tiempo #geo-lluvia-boletin { margin-top: .5rem; }
+.geo-tiempo #geo-lluvia-boletin:not([hidden]) { display: inline-block; font-size: .8rem; }
+.geo-tiempo-opciones { margin-top: .68rem; border-top: 1px solid var(--atlas-borde); }
+.geo-tiempo-opciones summary { padding: .62rem 0 .22rem; font-size: .84rem; font-weight: 680; cursor: pointer; }
 .geo-lluvia-activa .geo-legend, .geo-sin-capa .geo-legend { display: none; }
 .geo-mapa-estado { top: 6.6rem; }
 
@@ -305,7 +314,6 @@
 .geo-tiempo-opacidad { display: grid; gap: .2rem; margin: .38rem 0; font-size: .76rem; color: var(--atlas-suave); }
 .geo-tiempo-opacidad input { accent-color: var(--atlas-acento); padding-inline: 0; }
 .geo-boton-punto { bottom: 5.3rem; }
-.geo-lluvia-abierta .geo-boton-punto { bottom: auto; top: 7.3rem; }
 
 .geo-ficha-dialogo {
     box-sizing: border-box;
@@ -433,13 +441,7 @@ button.geo-lluvia-fila:hover { border-color: var(--atlas-acento); }
 @media (max-width: 520px) {
     .geo-mapa-barra { right: 2.7rem; gap: .28rem; }
     .geo-mapa-barra button { padding-inline: .45rem; }
-    .geo-tiempo { inset-inline: .4rem; bottom: 1.35rem; width: auto; max-height: 52%; }
-    .geo-tiempo-cabecera, .geo-tiempo-cuerpo { padding-inline: .58rem; }
-    .geo-tiempo-cabecera { padding-block: .35rem; }
-    .geo-tiempo-cabecera p { display: none; }
-    .geo-tiempo-ubicacion select { font-size: 1rem; }
     .geo-lluvia-acciones .btn-sec { min-height: 2.5rem; }
-    .geo-lluvia-abierta .geo-map .maplibregl-ctrl-bottom-left { bottom: calc(1.65rem + var(--geo-tiempo-alto, 0px)); }
 }
 .geo-observatorio, .geo-observatorio select, .geo-region-reportes select { min-width: 0; }
 .geo-observatorio [hidden], .geo-ambito-reporte[hidden] { display: none; }
@@ -516,16 +518,6 @@ button.geo-lluvia-fila:hover { border-color: var(--atlas-acento); }
     color: var(--atlas-tinta);
     font-size: .77rem;
 }
-.geo-lluvia-abierta .geo-ambito-reporte { top: 6.5rem; bottom: auto; }
-.geo-tiempo-modos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.modo-portal .geo-tiempo-modos .btn-sec { min-height: 2.75rem; border-color: var(--geo-control-borde); line-height: 1.22; }
-.modo-portal .geo-tiempo-modos .btn-sec[aria-pressed="true"] { color: #fff; border-color: var(--geo-control-activo); background: var(--geo-control-activo); }
-.geo-tiempo #geo-cerrar-tiempo { min-height: 2.75rem; padding: .35rem .6rem; font-size: .83rem; }
-.geo-tiempo-controles { display: grid; gap: .35rem; }
-.geo-tiempo-controles output { grid-row: 1; margin-inline-start: 0; font-weight: 690; }
-.geo-tiempo-fotogramas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.geo-tiempo-fotogramas .btn-sec { min-height: 2.75rem; padding-inline: .35rem; border-color: var(--geo-control-borde); font-size: .79rem; }
-.geo-tiempo-fotogramas button[aria-label] { font-size: .79rem; }
 @media (min-width: 881px) {
     .geo-workspace { grid-template-columns: minmax(0, 1fr) minmax(17rem, 24rem); }
     .geo-viewport, .geo-panel { height: max(26rem, calc(100dvh - 134px)); max-height: max(26rem, calc(100dvh - 134px)); }
@@ -583,15 +575,15 @@ button.geo-lluvia-fila:hover { border-color: var(--atlas-acento); }
 .geo-rutas strong { font-size: .93rem; font-weight: 740; }
 .geo-rutas small { margin-top: .2rem; color: var(--atlas-suave); font-size: .77rem; font-weight: 520; }
 .modo-portal .geo-rutas .btn-sec:not(:disabled):hover { border-color: var(--atlas-acento); box-shadow: 0 2px 6px #12374f26; }
-.modo-portal .geo-workspace:not(.geo-workspace-ampliado) .geo-rutas [aria-pressed="true"],
+.modo-portal .geo-workspace:not(:is(.geo-workspace-ampliado, .geo-lluvia-abierta)) .geo-rutas [aria-pressed="true"],
 .modo-portal .geo-rutas [aria-expanded="true"] {
     background: var(--geo-control-activo);
     border-color: var(--geo-control-activo);
     color: #fff;
 }
-.geo-workspace:not(.geo-workspace-ampliado) .geo-rutas [aria-pressed="true"] :is(.geo-ruta-icono, small),
+.geo-workspace:not(:is(.geo-workspace-ampliado, .geo-lluvia-abierta)) .geo-rutas [aria-pressed="true"] :is(.geo-ruta-icono, small),
 .geo-rutas [aria-expanded="true"] :is(.geo-ruta-icono, small) { color: #e2f3ff; }
-.geo-workspace:not(.geo-workspace-ampliado) .geo-rutas [aria-pressed="true"] .geo-ruta-icono,
+.geo-workspace:not(:is(.geo-workspace-ampliado, .geo-lluvia-abierta)) .geo-rutas [aria-pressed="true"] .geo-ruta-icono,
 .geo-rutas [aria-expanded="true"] .geo-ruta-icono { background: #ffffff24; }
 .modo-portal .geo-rutas .btn-sec:disabled { opacity: 1; color: var(--atlas-suave); background: var(--atlas-destacado); cursor: wait; }
 .modo-portal :is(.geo-toolbar, .geo-workspace) :is(button, summary, select):focus-visible { outline: 3px solid var(--atlas-acento); outline-offset: 2px; }
@@ -611,7 +603,6 @@ button.geo-lluvia-fila:hover { border-color: var(--atlas-acento); }
 .geo-map canvas { cursor: grab; }
 .geo-map canvas:active { cursor: grabbing; }
 .geo-ajustes { top: 3.68rem; box-shadow: 0 2px 7px #17375417; }
-.geo-lluvia-abierta .geo-ambito-reporte { top: 6.55rem; }
 .geo-regiones-reportes {
     position: absolute;
     z-index: 1;
@@ -717,14 +708,20 @@ button.geo-lluvia-fila:hover { border-color: var(--atlas-acento); }
 .geo-reportes-fuentes a { display: block; margin-top: .35rem; }
 
 @media (min-width: 881px) {
-    .geo-workspace { grid-template-columns: minmax(0, 1fr) clamp(19rem, 28vw, 25rem); }
-    .geo-workspace:not(:is(:fullscreen, .geo-vista-completa)) :is(.geo-viewport, .geo-panel) {
+    .geo-workspace, .geo-workspace.geo-lluvia-abierta { grid-template-columns: minmax(0, 1fr) clamp(19rem, 28vw, 25rem); }
+    .geo-workspace:not(:is(:fullscreen, .geo-vista-completa)) :is(.geo-viewport, .geo-panel, .geo-tiempo) {
         height: max(25rem, var(--geo-alto-disponible, calc(100dvh - 8rem)));
         max-height: max(25rem, var(--geo-alto-disponible, calc(100dvh - 8rem)));
     }
+    .geo-lluvia-abierta:is(:fullscreen, .geo-vista-completa) { grid-template-rows: auto minmax(0, 1fr); }
+    .geo-lluvia-abierta:is(:fullscreen, .geo-vista-completa) :is(.geo-viewport, .geo-tiempo) { height: 100%; max-height: 100%; }
 }
 @media (max-width: 880px) {
     .geo-panel { --geo-panel-relleno: .85rem; width: min(26rem, 94vw); }
+    .geo-workspace.geo-lluvia-abierta .geo-viewport { height: clamp(16rem, 41dvh, 26rem); max-height: none; }
+    .geo-lluvia-abierta:is(:fullscreen, .geo-vista-completa) { overflow: auto; }
+    .geo-tiempo, .geo-tiempo-cuerpo { overflow: visible; }
+    .geo-tiempo-ubicacion select { font-size: 1rem; }
 }
 @media (max-width: 1000px) {
     .geo-rutas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -738,5 +735,4 @@ button.geo-lluvia-fila:hover { border-color: var(--atlas-acento); }
     .modo-portal .geo-mapa-barra > button { min-width: 0; padding-inline: .43rem; line-height: 1.15; }
     .modo-portal .geo-toolbar .geo-guia { padding-inline: .4rem; font-size: .75rem; }
     .geo-mapa-estado { top: 6.6rem; }
-    .geo-tiempo { bottom: 1.3rem; max-height: 70%; }
 }

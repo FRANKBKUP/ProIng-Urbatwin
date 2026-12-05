@@ -137,6 +137,7 @@ function iniciarVisor() {
         () => { if (movil.matches) actualizarPanel(false, true); }, lluvia.detener);
     for (const boton of visor.querySelectorAll('[data-observatorio]')) {
         boton.addEventListener('click', () => {
+            if (!el('tiempo').hidden) lluvia.detener();
             panel.scrollTop = 0;
             actualizarPanel(true, true);
         });
@@ -175,7 +176,10 @@ function iniciarVisor() {
     document.addEventListener('fullscreenchange', vistaCompleta);
     visor.addEventListener('keydown', evento => {
         if (evento.key !== 'Escape' || visor.querySelector('dialog[open]')) return;
-        if (panelVisible && movil.matches) actualizarPanel(false, true);
+        if (!el('tiempo').hidden) {
+            lluvia.detener();
+            el('lluvia-abrir').focus();
+        } else if (panelVisible && movil.matches) actualizarPanel(false, true);
         else if (visor.classList.contains('geo-vista-completa')) {
             visor.classList.remove('geo-vista-completa');
             vistaCompleta();
@@ -315,7 +319,7 @@ function iniciarVisor() {
     medir.addEventListener('click', alternarMedicion);
     mostrarCapa.addEventListener('change', mostrarSuperposiciones);
     el('tema-opacidad').addEventListener('input', mostrarOpacidadTematica);
-    visor.addEventListener('lluvia:visualizacion', mostrarOpacidadTematica);
+    visor.addEventListener('lluvia:panel', mostrarSuperposiciones);
     curvas.addEventListener('change', cambiarCurvas);
     el('opacidad').addEventListener('input', () => {
         if (mapaListo) mapa.setPaintProperty('peligro-relleno', 'fill-opacity', Number(el('opacidad').value) / 100);
@@ -388,22 +392,25 @@ function iniciarVisor() {
     function mostrarSuperposiciones() {
         if (!mapaListo) return;
         const huella = visor.dataset.modo === 'huella';
+        const meteorologia = visor.classList.contains('geo-lluvia-abierta');
+        const tematica = mostrarCapa.checked && !meteorologia;
         const visibilidad = (id, visible) => {
             if (mapa.getLayer(id)) mapa.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
         };
-        visibilidad('peligro-relleno', huella && mostrarCapa.checked);
-        visibilidad('peligro-borde', huella && mostrarCapa.checked);
-        visibilidad('cobertura-borde', huella && mostrarCapa.checked && el('cobertura-visible').checked);
-        visibilidad('atlas-tema-color', !huella && mostrarCapa.checked);
-        visibilidad('atlas-tema-renglones', !huella && mostrarCapa.checked);
-        visor.classList.toggle('geo-sin-capa', !mostrarCapa.checked);
+        visibilidad('peligro-relleno', huella && tematica);
+        visibilidad('peligro-borde', huella && tematica);
+        visibilidad('cobertura-borde', huella && tematica && el('cobertura-visible').checked);
+        visibilidad('atlas-tema-color', !huella && tematica);
+        visibilidad('atlas-tema-renglones', !huella && tematica);
+        visibilidad('observatorio-ambito-relleno', !meteorologia);
+        visibilidad('observatorio-ambito-borde', !meteorologia);
+        if (mapa.getLayer('atlas-ambito-borde')) mapa.setPaintProperty('atlas-ambito-borde', 'line-width', meteorologia ? 1.5 : 3);
+        visor.classList.toggle('geo-sin-capa', !tematica);
     }
 
     function mostrarOpacidadTematica() {
         if (!mapa?.getLayer('atlas-tema-color')) return;
-        const amortiguacion = visor.classList.contains('geo-lluvia-activa') ? .46 : 1;
-        mapa.setPaintProperty('atlas-tema-color', 'fill-opacity', Number(el('tema-opacidad').value) * amortiguacion / 100);
-        mapa.setPaintProperty('atlas-tema-renglones', 'line-opacity', .82 * amortiguacion ** 2);
+        mapa.setPaintProperty('atlas-tema-color', 'fill-opacity', Number(el('tema-opacidad').value) / 100);
     }
 
     function cambiarCurvas() {

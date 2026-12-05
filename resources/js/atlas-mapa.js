@@ -147,20 +147,20 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
             leyenda.append(ficha);
         }
         colores.push('#829eae');
-        const amortiguacion = visor.classList.contains('geo-lluvia-activa') ? .46 : 1;
+        const visibilidad = visor.classList.contains('geo-lluvia-abierta') ? 'none' : 'visible';
         mapa.addSource('atlas-tema', {
             type: 'vector', tiles: [visor.dataset.teselas + '/' + abierto.codigo + '/{z}/{x}/{y}.pbf'],
             bounds: [-82, -19, -68, 0], minzoom: 3, maxzoom: 11, promoteId: 'id',
         });
         mapa.addLayer({
             id: 'atlas-tema-color', type: 'fill', source: 'atlas-tema', 'source-layer': 'zonas',
-            layout: { visibility: el('mostrar-capa').checked ? 'visible' : 'none' },
-            paint: { 'fill-color': colores, 'fill-opacity': Number(el('tema-opacidad').value) * amortiguacion / 100 },
+            layout: { visibility: visibilidad },
+            paint: { 'fill-color': colores, 'fill-opacity': Number(el('tema-opacidad').value) / 100 },
         }, 'atlas-region-borde');
         mapa.addLayer({
             id: 'atlas-tema-renglones', type: 'line', source: 'atlas-tema', 'source-layer': 'zonas',
-            layout: { visibility: el('mostrar-capa').checked ? 'visible' : 'none' },
-            paint: { 'line-color': colores, 'line-opacity': .82 * amortiguacion ** 2,
+            layout: { visibility: visibilidad },
+            paint: { 'line-color': colores, 'line-opacity': .82,
                 'line-width': ['case', ['boolean', ['feature-state', 'resaltada'], false], 3.2, abierto.tipo === 'riesgo' ? 1.25 : .65] },
         }, 'atlas-region-borde');
         el('atlas-periodo').textContent = abierto.periodo;

@@ -1,6 +1,6 @@
 import { mostrarBarras, mostrarTramos } from './geo-lluvia-grafico.js';
 import { episodioPiura } from './geo-lluvia-piura.js';
-import { capasSatelitales, dimensionesTesela, observaciones, teselaSatelital } from './geo-lluvia-satelite.js';
+import { capasSatelitales, dimensionesTesela, escalasSatelitales, observaciones, teselaSatelital } from './geo-lluvia-satelite.js';
 import './geo-lluvia-render.js';
 
 const vacio = { type: 'FeatureCollection', features: [] };
@@ -13,14 +13,13 @@ const centroPiura = [-80.6328, -5.1945];
 const modosLluvia = {
     satelite: {
         titulo: 'Precipitación satelital',
-        unidad: 'Intensidad estimada en mm/h. Imagen suavizada para la lectura a una escala de unos 10 km. Hora de Perú.',
-        escala: [['#009424', '0.2 mm/h'], ['#c3e400', '1 mm/h'], ['#ff4730', '5 mm/h'], ['#9c0000', '20 mm/h']],
+        unidad: 'Intensidad estimada en mm/h a escala de unos 10 km, con bordes suavizados. Hora de Perú.',
+        escala: escalasSatelitales.satelite,
     },
     inundacion: {
         titulo: 'Agua superficial',
-        unidad: 'Compuesto de dos días a escala aproximada de 375 m. Las nubes pueden dejar zonas sin datos y los aniegos pequeños pueden pasar inadvertidos.',
-        escala: [['#32d2f5', 'Agua superficial'], ['#ffff00', 'Inundación recurrente'],
-            ['#fa1e24', 'Agua de inundación'], ['#afafaf', 'Datos insuficientes']],
+        unidad: 'Observaciones de dos días a escala aproximada de 375 m. Las nubes limitan la cobertura.',
+        escala: escalasSatelitales.inundacion,
     },
     pronostico: {
         titulo: 'Pronóstico por localidad',
@@ -133,14 +132,23 @@ export function iniciarLluviaMapa(visor, pedir) {
         if (satelite) leyenda.href = satelite.leyenda;
     }
 
+    function mostrarPanel(visible) {
+        const cambio = lineaTiempo.hidden === visible;
+        lineaTiempo.hidden = !visible;
+        visor.classList.toggle('geo-lluvia-abierta', visible);
+        casilla.checked = visible;
+        abrir.setAttribute('aria-expanded', String(visible));
+        if (cambio) {
+            visor.dispatchEvent(new Event('lluvia:panel'));
+            if (visible) el('tiempo-titulo').focus({ preventScroll: true });
+        }
+    }
+
     function iniciar() {
         const enMapa = modo !== 'pronostico';
         if (!mapa && enMapa) return;
-        lineaTiempo.hidden = !enMapa;
-        visor.classList.toggle('geo-lluvia-abierta', enMapa);
-        casilla.checked = enMapa;
-        abrir.setAttribute('aria-expanded', String(enMapa));
         marcarModo();
+        mostrarPanel(enMapa);
         cargar();
         clearInterval(refresco);
         if (capasSatelitales[modo]) {
@@ -153,17 +161,13 @@ export function iniciarLluviaMapa(visor, pedir) {
         pausar();
         clearInterval(refresco);
         restablecer();
-        lineaTiempo.hidden = true;
-        visor.classList.remove('geo-lluvia-abierta');
-        casilla.checked = false;
-        abrir.setAttribute('aria-expanded', 'false');
+        mostrarPanel(false);
     }
 
     function encuadrarEpisodio() {
         if (!mapa) return;
-        const alto = mapa.getContainer().clientHeight;
         mapa.fitBounds(episodioPiura.limites, {
-            padding: { top: Math.min(115, alto * .26), right: 28, bottom: Math.min(alto * .45, lineaTiempo.offsetHeight + 28), left: 30 },
+            padding: { top: 46, right: 32, bottom: 38, left: 32 },
             maxZoom: 10, duration: reducir.matches ? 0 : 650,
         });
     }
@@ -294,7 +298,7 @@ export function iniciarLluviaMapa(visor, pedir) {
             paint: {
                 'raster-opacity': opacidadSatelital(capa, Number(opacidad.value) / 100),
                 'raster-fade-duration': reducir.matches ? 0 : 120,
-                'raster-resampling': 'linear',
+                'raster-resampling': capa.diario ? 'nearest' : 'linear',
             },
         }, 'urbano-nombres-vias');
     }
@@ -307,7 +311,6 @@ export function iniciarLluviaMapa(visor, pedir) {
         const alpha = Number(opacidad.value) / 100;
         mapa?.setPaintProperty(capaMuestras, 'circle-opacity', alpha);
         if (mapa?.getLayer(capaRaster)) mapa.setPaintProperty(capaRaster, 'raster-opacity', opacidadSatelital(capasSatelitales[modo], alpha));
-        visor.dispatchEvent(new Event('lluvia:visualizacion'));
     }
 
     function dibujar(indice) {
@@ -446,14 +449,10 @@ export function iniciarLluviaMapa(visor, pedir) {
     pronostico.disabled = false;
     regionLluvia.addEventListener('change', () => seleccionarRegion(regionLluvia.value));
     irPiura.addEventListener('click', () => {
-        elegirModo('inundacion');
         seleccionarRegion(episodioPiura.region, false);
-        const estrecho = matchMedia('(max-width: 880px)').matches;
-        const alto = mapa.getContainer().clientHeight;
         mapa.easeTo({
             center: centroPiura,
-            zoom: 11,
-            offset: estrecho ? [0, -Math.min(alto * .24, lineaTiempo.offsetHeight / 2)] : [-70, -40],
+            zoom: modo === 'satelite' ? 8 : 10.5,
             duration: reducir.matches ? 0 : 650,
         });
     });
@@ -497,7 +496,6 @@ export function iniciarLluviaMapa(visor, pedir) {
     });
     regionLluvia.value = regionAtlas.value;
     regionPronostico.value = regionAtlas.value;
-    new ResizeObserver(() => visor.style.setProperty('--geo-tiempo-alto', lineaTiempo.offsetHeight + 'px')).observe(lineaTiempo);
 
     return { conectar, cambiarRegion, inspeccionar, detener, encuadrarSiActivo(encuadrarAtlas) {
         if (inicio === 'piura') elegirModo('episodio');

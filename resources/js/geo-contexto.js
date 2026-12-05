@@ -73,8 +73,7 @@ export function iniciarContextoMapa(mapa, visor) {
     controlar(agua, capasAgua);
     controlar(reportes, ['eventos-indeci']);
     const huellaVisible = () => {
-        const aguaSatelital = visor.classList.contains('geo-lluvia-activa') && el('tiempo').dataset.fuente === 'inundacion';
-        return (reportes.checked || visor.dataset.archivoMapa === 'huella') && !aguaSatelital;
+        return (reportes.checked || visor.dataset.archivoMapa === 'huella') && !visor.classList.contains('geo-lluvia-abierta');
     };
     const actualizarHuella = () => {
         const visible = huellaVisible();
@@ -84,7 +83,7 @@ export function iniciarContextoMapa(mapa, visor) {
         for (const id of capasHuella) mapa.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
     };
     reportes.addEventListener('change', actualizarHuella);
-    visor.addEventListener('lluvia:visualizacion', actualizarHuella);
+    visor.addEventListener('lluvia:panel', actualizarHuella);
     visor.addEventListener('observatorio:archivo', actualizarHuella);
     actualizarHuella();
 

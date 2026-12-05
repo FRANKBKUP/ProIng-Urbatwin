@@ -1,8 +1,17 @@
 import { addProtocol } from 'maplibre-gl';
-import { capasSatelitales, dimensionesTesela, teselaOriginal } from './geo-lluvia-satelite.js';
+import { capasSatelitales, dimensionesTesela, estilosSatelitales, teselaOriginal } from './geo-lluvia-satelite.js';
 
 const teselas = new Map();
 const maximoTeselas = 128;
+const paletas = Object.fromEntries(Object.entries(estilosSatelitales).map(([modo, clases]) => {
+    const colores = new Map();
+    for (const { color, alpha, codigos } of clases) {
+        const rgb = Number.parseInt(color.slice(1), 16);
+        const nuevo = [rgb >>> 16, (rgb >>> 8) & 255, rgb & 255, alpha];
+        for (const codigo of codigos) colores.set(codigo, nuevo);
+    }
+    return [modo, colores];
+}));
 
 function descargar(url) {
     const existente = teselas.get(url);
@@ -31,63 +40,68 @@ function lienzo(lado, leerPixeles = false) {
     return [canvas, canvas.getContext('2d', { willReadFrequently: leerPixeles })];
 }
 
-function atenuarDatosInsuficientes(contexto, lado) {
+function recolorear(contexto, lado, colores) {
     const pixeles = contexto.getImageData(0, 0, lado, lado);
     const rgba = pixeles.data;
-    // Gris de la categoría «Datos insuficientes» de VIIRS.
+    let conDatos = false;
+    let conPaleta = false;
     for (let i = 0; i < rgba.length; i += 4) {
-        if (rgba[i] === 175 && rgba[i + 1] === 175 && rgba[i + 2] === 175) rgba[i + 3] *= .36;
+        if (!rgba[i + 3]) continue;
+        conDatos = true;
+        const color = colores.get((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]);
+        if (!color) {
+            rgba[i + 3] = 0;
+            continue;
+        }
+        conPaleta = true;
+        rgba[i] = color[0];
+        rgba[i + 1] = color[1];
+        rgba[i + 2] = color[2];
+        rgba[i + 3] *= color[3];
     }
+    if (conDatos && !conPaleta) throw new Error('Paleta de la tesela NASA no reconocida');
     contexto.putImageData(pixeles, 0, 0);
 }
 
-async function suavizar(imagen, capa, z) {
-    const { lado, margen } = dimensionesTesela;
+async function presentar(imagen, modo, suavizado) {
+    const { lado } = dimensionesTesela;
+    const [preparada, dibujo] = lienzo(lado, true);
+    dibujo.drawImage(imagen, 0, 0);
+    recolorear(dibujo, lado, paletas[modo]);
+    if (!suavizado) return createImageBitmap(preparada);
+
+    const margen = Math.ceil(3 * suavizado);
     const total = lado + 2 * margen;
-    const [preparada, dibujo] = lienzo(total, capa.diario);
-    // Repetir el pixel de borde evita que un margen transparente atenúe el recorte.
+    const [extendida, bordes] = lienzo(total);
+    // Extender los bordes antes del suavizado evita una línea transparente entre teselas.
     const lados = [[0, 1, 0, margen], [0, lado, margen, lado], [lado - 1, 1, lado + margen, margen]];
     for (const [x, ancho, destinoX, anchoDestino] of lados) {
         for (const [y, alto, destinoY, altoDestino] of lados) {
-            dibujo.drawImage(imagen, x, y, ancho, alto, destinoX, destinoY, anchoDestino, altoDestino);
+            bordes.drawImage(preparada, x, y, ancho, alto, destinoX, destinoY, anchoDestino, altoDestino);
         }
     }
-    if (capa.diario) atenuarDatosInsuficientes(dibujo, total);
 
     const [salida, contexto] = lienzo(total);
-    // La escala del suavizado depende de la rejilla de cada producto.
-    const sigma = capa.diario ? .65 : Math.max(.75, 2.6 * 2 ** (z - capa.zoom));
-    if ('filter' in contexto) {
-        contexto.filter = 'blur(' + sigma + 'px)';
-        contexto.drawImage(preparada, 0, 0);
-    } else {
-        const reducido = Math.ceil(total / (1 + sigma));
-        const [previa, vista] = lienzo(reducido);
-        vista.drawImage(preparada, 0, 0, reducido, reducido);
-        contexto.drawImage(previa, 0, 0, total, total);
-    }
-
+    if ('filter' in contexto) contexto.filter = 'blur(' + suavizado + 'px)';
+    contexto.drawImage(extendida, 0, 0);
     return createImageBitmap(salida, margen, margen, lado, lado);
 }
 
 addProtocol('urbantwin-satelite', async ({ url }, { signal }) => {
     const solicitud = new URL(url);
-    const capa = capasSatelitales[solicitud.hostname];
+    const modo = solicitud.hostname;
+    const capa = capasSatelitales[modo];
     const [, fecha, z, y, x] = solicitud.pathname.split('/');
     if (!capa) throw new Error('Capa satelital desconocida');
 
     const central = await descargar(teselaOriginal(capa, fecha, z, y, x));
+    signal.throwIfAborted();
+    const imagen = await createImageBitmap(central);
     try {
         signal.throwIfAborted();
-        const imagen = await createImageBitmap(central);
-        try {
-            signal.throwIfAborted();
-            return { data: await suavizar(imagen, capa, +z) };
-        } finally {
-            imagen.close();
-        }
-    } catch {
-        signal.throwIfAborted();
-        return { data: await central.arrayBuffer() };
+        const suavizado = capa.diario ? 0 : 1.18 * 2 ** (+z - capa.zoom);
+        return { data: await presentar(imagen, modo, suavizado) };
+    } finally {
+        imagen.close();
     }
 });

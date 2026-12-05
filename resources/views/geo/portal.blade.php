@@ -85,54 +85,65 @@
                 <span><i class="geo-muestra cobertura"></i>Área analizada</span>
             </div>
             <div id="geo-atlas-leyenda" class="geo-legend geo-legend-atlas" aria-label="Leyenda de la capa"></div>
-            <div class="geo-tiempo" id="geo-tiempo" hidden>
-                <div class="geo-tiempo-cabecera">
-                    <div>
-                        <p>Mapa de lluvias</p>
-                        <h2 id="geo-tiempo-titulo">Precipitación satelital</h2>
-                    </div>
-                    <button type="button" class="btn-sec" id="geo-cerrar-tiempo" aria-label="Cerrar mapa de lluvias">Cerrar</button>
+
+        </section>
+
+        <section class="geo-tiempo" id="geo-tiempo" aria-labelledby="geo-tiempo-titulo" hidden>
+            <header class="geo-tiempo-cabecera">
+                <div>
+                    <p>Mapa de lluvias</p>
+                    <h2 id="geo-tiempo-titulo" tabindex="-1">Precipitación satelital</h2>
                 </div>
-                <div class="geo-tiempo-cuerpo">
-                    <div class="geo-tiempo-ubicacion">
-                        <label for="geo-lluvia-region">Región
-                            <select id="geo-lluvia-region">
-                                <option value="">Todo el Perú</option>
-                                @foreach($departamentosAtlas as $departamento)
-                                    <option value="{{ $departamento->codigo }}">{{ $departamento->nombre }}</option>
-                                @endforeach
-                            </select>
-                        </label>
-                        <button type="button" class="btn-sec" id="geo-lluvia-ciudad">Ir a Piura ciudad</button>
-                    </div>
-                    <div class="geo-tiempo-modos" role="group" aria-label="Capas meteorológicas">
-                        <button type="button" class="btn-sec" data-lluvia-modo="satelite" aria-label="Lluvia satelital" aria-pressed="true">Lluvia satelital</button>
-                        <button type="button" class="btn-sec" data-lluvia-modo="inundacion" aria-label="Agua superficial" aria-pressed="false">Agua superficial</button>
-                        <button type="button" class="btn-sec" data-lluvia-modo="episodio" aria-label="Estaciones de Piura" aria-pressed="false">Estaciones de Piura</button>
-                    </div>
-                    <p id="geo-tiempo-estado" role="status"></p>
-                    <p id="geo-tiempo-error-mapa" role="status" hidden>Parte de la imagen satelital quedó sin cargar.</p>
-                    <button type="button" class="btn-sec" id="geo-intentar-tiempo" hidden>Volver a consultar</button>
-                    <div class="geo-tiempo-controles" id="geo-tiempo-controles" hidden>
-                        <div class="geo-tiempo-fotogramas">
-                            <button type="button" class="btn-sec" id="geo-reproducir">Reproducir</button>
-                            <button type="button" class="btn-sec" id="geo-hora-anterior" aria-label="Fotograma anterior">Anterior</button>
-                            <button type="button" class="btn-sec" id="geo-hora-siguiente" aria-label="Fotograma siguiente">Siguiente</button>
-                        </div>
-                        <output id="geo-hora-actual" for="geo-hora"></output>
-                        <input aria-label="Fecha u hora de la capa" aria-describedby="geo-hora-actual" id="geo-hora" type="range" min="0" max="0" value="0" step="1">
-                    </div>
-                    <ul class="geo-tiempo-escala" id="geo-tiempo-escala" aria-label="Leyenda de la capa de lluvia"></ul>
+                <button type="button" class="btn-sec" id="geo-cerrar-tiempo" aria-label="Cerrar mapa de lluvias">Cerrar</button>
+            </header>
+            <div class="geo-tiempo-cuerpo">
+                <div class="geo-tiempo-modos" role="group" aria-label="Capas meteorológicas">
+                    <button type="button" class="btn-sec" data-lluvia-modo="satelite" aria-pressed="true">Lluvia satelital</button>
+                    <button type="button" class="btn-sec" data-lluvia-modo="inundacion" aria-pressed="false">Agua superficial</button>
+                    <button type="button" class="btn-sec" data-lluvia-modo="episodio" aria-pressed="false">Estaciones de Piura</button>
+                </div>
+                <p id="geo-tiempo-estado" role="status"></p>
+                <p id="geo-tiempo-error-mapa" role="status" hidden>Parte de la imagen satelital quedó sin cargar.</p>
+                <button type="button" class="btn-sec" id="geo-intentar-tiempo" hidden>Volver a consultar</button>
+                <section class="geo-tiempo-lectura" aria-labelledby="geo-tiempo-leyenda-titulo">
+                    <h3 id="geo-tiempo-leyenda-titulo">Leyenda</h3>
+                    <ul class="geo-tiempo-escala" id="geo-tiempo-escala"></ul>
                     <p class="geo-lluvia-unidad" id="geo-tiempo-unidad"></p>
+                </section>
+                <div class="geo-tiempo-controles" id="geo-tiempo-controles" hidden>
+                    <div class="geo-tiempo-fecha">
+                        <label for="geo-hora">Fecha en el mapa</label>
+                        <output id="geo-hora-actual" for="geo-hora"></output>
+                    </div>
+                    <input aria-describedby="geo-hora-actual" id="geo-hora" type="range" min="0" max="0" value="0" step="1">
+                    <div class="geo-tiempo-fotogramas">
+                        <button type="button" class="btn-sec" id="geo-hora-anterior" aria-label="Fotograma anterior">Anterior</button>
+                        <button type="button" class="btn-sec" id="geo-reproducir">Reproducir</button>
+                        <button type="button" class="btn-sec" id="geo-hora-siguiente" aria-label="Fotograma siguiente">Siguiente</button>
+                    </div>
+                </div>
+                <div class="geo-tiempo-ubicacion">
+                    <label for="geo-lluvia-region">Región
+                        <select id="geo-lluvia-region">
+                            <option value="">Todo el Perú</option>
+                            @foreach($departamentosAtlas as $departamento)
+                                <option value="{{ $departamento->codigo }}">{{ $departamento->nombre }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <button type="button" class="btn-sec" id="geo-lluvia-ciudad">Centrar Piura</button>
+                </div>
+                <button type="button" class="btn-sec" id="geo-lluvia-datos" aria-haspopup="dialog" hidden>Ver datos y gráfico</button>
+                <a id="geo-lluvia-boletin" href="#" target="_blank" rel="noopener noreferrer" hidden>Boletín de la medición</a>
+                <details class="geo-tiempo-opciones">
+                    <summary>Opacidad y fuentes</summary>
+                    <label class="geo-tiempo-opacidad" for="geo-lluvia-opacidad">Opacidad <input type="range" id="geo-lluvia-opacidad" min="10" max="100" value="72"></label>
                     <div class="geo-lluvia-acciones">
-                        <button type="button" class="btn-sec" id="geo-lluvia-datos" aria-haspopup="dialog" hidden>Ver datos y gráfico</button>
-                        <a id="geo-lluvia-boletin" href="#" target="_blank" rel="noopener noreferrer" hidden>Boletín de la medición</a>
                         <a id="geo-lluvia-fuente-mapa" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
-                        <a id="geo-lluvia-leyenda-nasa" href="#" target="_blank" rel="noopener noreferrer" hidden>Leyenda NASA</a>
+                        <a id="geo-lluvia-leyenda-nasa" href="#" target="_blank" rel="noopener noreferrer" hidden>Leyenda original de NASA</a>
                         <a href="https://portal.indeci.gob.pe/emergencias/" target="_blank" rel="noopener noreferrer">Reportes COEN</a>
                     </div>
-                    <label class="geo-tiempo-opacidad" for="geo-lluvia-opacidad">Opacidad <input type="range" id="geo-lluvia-opacidad" min="10" max="100" value="75"></label>
-                </div>
+                </details>
             </div>
         </section>
 
