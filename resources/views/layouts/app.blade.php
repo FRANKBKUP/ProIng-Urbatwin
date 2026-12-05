@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-tema-cuenta="{{ auth()->user()->tema ?? 'sistema' }}" data-usuario-tema="{{ auth()->id() }}">
+<html lang="es" data-tema-cuenta="{{ auth()->user()->tema ?? 'sistema' }}" data-usuario-tema="{{ auth()->id() }}" data-guia-ruta="{{ request()->route()?->getName() }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,6 +10,10 @@
     <link rel="stylesheet" href="{{ asset('css/urbantwin.css') }}">
     <link rel="stylesheet" href="{{ asset('css/territorio.css') }}?v={{ filemtime(public_path('css/territorio.css')) }}">
     <script src="{{ asset('js/territorio.js') }}?v={{ filemtime(public_path('js/territorio.js')) }}"></script>
+    @if(Route::has('geo.portal'))
+        <link rel="stylesheet" href="{{ asset('css/guia-territorial.css') }}?v={{ filemtime(public_path('css/guia-territorial.css')) }}">
+        <script defer src="{{ asset('js/guia-territorial.js') }}?v={{ filemtime(public_path('js/guia-territorial.js')) }}"></script>
+    @endif
     @stack('estilos')
 </head>
 <body class="@yield('modo')">
@@ -111,6 +115,22 @@
                 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
             </button>
             <div class="workbar-titulo">@unless(request()->routeIs('geo.perfil.*'))@yield('barra-superior', 'UrbanTwin Perú')@endunless</div>
+            @if(Route::has('geo.portal'))
+                <button class="btn-sec guia-activador" id="guia-abrir" type="button" data-guia-contexto="" aria-haspopup="dialog" aria-controls="guia-panel">
+                    <span class="guia-avatar" aria-hidden="true"><span></span></span>
+                    <span>Guía</span>
+                </button>
+                <aside class="guia-bienvenida" id="guia-bienvenida" aria-label="Bienvenida" hidden>
+                    <div class="guia-bienvenida-texto">
+                        <strong>¿Primera vez en UrbanTwin?</strong>
+                        <p>Aprende a consultar el mapa y los reportes.</p>
+                    </div>
+                    <div class="guia-acciones">
+                        <button class="btn" type="button" data-guia-contexto="" aria-haspopup="dialog" aria-controls="guia-panel">Empezar guía</button>
+                        <button class="btn-sec" type="button" id="guia-omitir">Ahora no</button>
+                    </div>
+                </aside>
+            @endif
         </header>
         <main id="contenido" class="cuerpo">
             @if(session('ok'))
@@ -125,6 +145,9 @@
         </main>
     </div>
 </div>
+@if(Route::has('geo.portal'))
+    @include('components.guia-territorial')
+@endif
 @stack('scripts')
 </body>
 </html>

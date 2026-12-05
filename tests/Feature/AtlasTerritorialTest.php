@@ -57,7 +57,7 @@ class AtlasTerritorialTest extends TestCaseConBD
             SQL);
         $this->actingAs($this->usuario('Consulta'));
 
-        $this->get('/visor')->assertOk()->assertSee('Riesgo distrital')->assertSee('Cómo usar');
+        $this->get('/visor')->assertOk()->assertSee('Riesgo distrital')->assertSee('Guía de UrbanTwin')->assertSee('Empezar guía');
         $this->getJson('/api/geo/atlas/distritos/200101')->assertOk()
             ->assertJsonPath('nombre', 'Distrito piloto')->assertJsonPath('geometria.type', 'MultiPolygon');
         $this->get('/panel')->assertOk()->assertViewHas('resumenAtlas', fn (array $temas) => $temas['riesgo-validacion']['total'] === 1);

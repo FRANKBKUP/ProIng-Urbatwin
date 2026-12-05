@@ -8,10 +8,6 @@
             <h1>Visor de lluvias</h1>
             <p>Precipitación e impactos en Perú</p>
         </div>
-        <button class="btn-sec geo-guia" type="button" data-abrir-dialogo="guia-visor" aria-haspopup="dialog">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.2 2.2 0 0 1 4.4.3c0 1.6-2.2 2-2.2 3.5M12 16h.01"/></svg>
-            <span>Cómo usar</span>
-        </button>
     </div>
 @endsection
 
@@ -103,13 +99,17 @@
                     <button type="button" class="btn-sec" data-lluvia-modo="episodio" aria-pressed="false">Estaciones de Piura</button>
                 </div>
                 <p id="geo-tiempo-estado" role="status"></p>
-                <p id="geo-tiempo-error-mapa" role="status" hidden>Parte de la imagen satelital quedó sin cargar.</p>
+                <p id="geo-tiempo-error-mapa" role="status" hidden></p>
                 <button type="button" class="btn-sec" id="geo-intentar-tiempo" hidden>Volver a consultar</button>
                 <section class="geo-tiempo-lectura" aria-labelledby="geo-tiempo-leyenda-titulo">
                     <h3 id="geo-tiempo-leyenda-titulo">Leyenda</h3>
                     <ul class="geo-tiempo-escala" id="geo-tiempo-escala"></ul>
                     <p class="geo-lluvia-unidad" id="geo-tiempo-unidad"></p>
                 </section>
+                <aside class="geo-ayuda-contextual" aria-label="Ayuda del mapa">
+                    <p><strong>Qué muestra el mapa.</strong> La lluvia satelital estima la precipitación. Agua superficial muestra dónde el satélite detectó agua.</p>
+                    <button class="btn-sec" type="button" data-guia-contexto="capas" aria-haspopup="dialog">Ayuda del mapa</button>
+                </aside>
                 <div class="geo-tiempo-controles" id="geo-tiempo-controles" hidden>
                     <div class="geo-tiempo-fecha">
                         <label for="geo-hora">Fecha en el mapa</label>
@@ -309,16 +309,6 @@
         <section id="geo-lluvia-tramos" aria-label="Precipitación prevista por tramo" hidden></section>
         <div id="geo-lluvia-grafico"></div>
         <footer id="geo-lluvia-fuentes"></footer>
-    </dialog>
-    <dialog id="guia-visor" class="atlas-dialogo" aria-labelledby="geo-guia-titulo">
-        <form method="dialog"><button class="btn-sec" aria-label="Cerrar guía">Cerrar</button></form>
-        <h2 id="geo-guia-titulo">Cómo usar el visor de lluvias</h2>
-        <ol>
-            <li><strong>Abre «Ver reportes recientes».</strong> Elige una región y filtra los reportes por fecha, vías afectadas o desbordes.</li>
-            <li><strong>Abre una ficha.</strong> Revisa el ámbito, la hora del reporte, las cifras publicadas y sus fuentes.</li>
-            <li><strong>Observa el tiempo.</strong> Abre «Ver mapa de lluvias» para recorrer las imágenes satelitales o «Pronóstico 24 h» para consultar una localidad.</li>
-            <li><strong>Abre «Explorar el histórico».</strong> Elige un episodio y consulta sus mapas, informes y mediciones disponibles.</li>
-        </ol>
     </dialog>
     </div>
     <script id="temas-atlas" type="application/json">@json($temasAtlas)</script>

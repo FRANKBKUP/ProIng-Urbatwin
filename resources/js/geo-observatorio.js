@@ -1,5 +1,6 @@
 import { LngLatBounds } from 'maplibre-gl';
 import { archivoLluvias, reportesDocumentados } from './geo-observatorio-datos.js';
+import { galeriaReporte } from './geo-noticias.js';
 
 const fechaCorta = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', timeZone: 'America/Lima' });
 const fechaCorte = new Intl.DateTimeFormat('es-PE', {
@@ -98,7 +99,7 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
         return Promise.allSettled((reporte.distritos ?? []).map(ubigeo => {
             if (!distritos.has(ubigeo)) {
                 const url = visor.dataset.distrito.replace('__codigo__', encodeURIComponent(ubigeo));
-                distritos.set(ubigeo, pedir(url).catch(error => {
+                distritos.set(ubigeo, pedir(url).then(dato => ({ ...dato, ubigeo })).catch(error => {
                     distritos.delete(ubigeo);
                     throw error;
                 }));
@@ -123,6 +124,12 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
             mapa.getSource(fuente).setData({
                 type: 'FeatureCollection', features: datos.map(dato => ({ type: 'Feature', geometry: dato.geometria, properties: {} })),
             });
+            if (reporte.distritos.length === 1) {
+                const { nombre, ubigeo } = datos[0];
+                visor.dispatchEvent(new CustomEvent('observatorio:distrito', { detail: {
+                    distrito: nombre, ubigeo, region: reporte.region, provincia: reporte.provincia,
+                } }));
+            }
             leyenda.textContent = 'Ámbito distrital de referencia · ' + datos.map(item => item.nombre).join(', ');
             leyenda.hidden = false;
             mapa.fitBounds(limites, { padding: 54, maxZoom: 13, duration: reducir.matches ? 0 : 450 });
@@ -202,6 +209,7 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
                 articulo.append(fila);
             }
         }
+        if (reporte.medios?.length) articulo.append(galeriaReporte(reporte, visor.dataset.img));
         articulo.append(nodo('h5', 'Fuentes del reporte'), fuentes(reporte.fuentes));
         detalle.replaceChildren(articulo);
         indice.hidden = true;
@@ -275,6 +283,7 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
                 ...item, id: item.url, fecha: item.corte.slice(0, 10), lugar: item.region || 'Perú', origen: 'COEN–INDECI', soloParte: true,
                 fuentes: [{ nombre: 'COEN–INDECI · consultar el parte', url: item.url }],
             }));
+            visor.dispatchEvent(new CustomEvent('observatorio:partes', { detail: recientes }));
             conexion.dataset.estado = datos.disponible && !datos.desactualizado ? 'disponible' : 'guardado';
             estado.textContent = datos.consultado_en
                 ? (datos.disponible && !datos.desactualizado ? 'COEN · ' : 'Última consulta a COEN · ') + fechaCorte.format(new Date(datos.consultado_en))

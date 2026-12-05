@@ -1,4 +1,6 @@
 import { imagenes, incidentes, noticias } from './geo-evidencia.js';
+import { mostrarDia, tarjetaNoticia } from './geo-noticias.js';
+import { reportesDocumentados } from './geo-observatorio-datos.js';
 
 function crear(etiqueta, texto, clase) {
     const elemento = document.createElement(etiqueta);
@@ -27,9 +29,17 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
     ];
     const pronosticos = new Map();
     const pendientes = new Map();
-    let ficha, ambito, consulta, meteorologia, objeto;
+    let ficha, ambito, consulta, meteorologia, objeto, distritoReferencia;
     let conectado = false;
     let busquedaPendiente;
+    let partesOficiales = [];
+    visor.addEventListener('observatorio:partes', evento => {
+        partesOficiales = evento.detail;
+        const cobertura = el('ficha-evidencia').querySelector('.geo-cobertura');
+        if (cobertura && !cobertura.contains(document.activeElement)) mostrarCobertura(cobertura, contextoEvidencia());
+    });
+
+    visor.addEventListener('observatorio:distrito', evento => seleccionarDistrito(evento.detail));
 
     const url = (producto, codigo) => visor.dataset.lluvia.replace('__producto__', producto)
         .replace('__codigo__', encodeURIComponent(codigo));
@@ -104,6 +114,7 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
         consulta?.abort();
         ficha = null;
         objeto = null;
+        distritoReferencia = null;
         ambito = ambitos.find(item => item.codigo === codigo);
         const acceso = el('ver-punto');
         acceso.textContent = 'Ver ficha de la zona';
@@ -113,12 +124,29 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
         mostrarFicha();
     }
 
+    function seleccionarDistrito(distrito) {
+        consulta?.abort();
+        ficha = null;
+        objeto = null;
+        distritoReferencia = distrito;
+        const departamento = regiones.find(item => nombrar(item.textContent) === nombrar(distrito.region));
+        ambito = ambitos.find(item => item.region === departamento?.value && item.codigo !== item.region
+            && distrito.provincia && nombrar(item.nombre) === nombrar(distrito.provincia))
+            ?? ambitos.find(item => item.codigo === departamento?.value);
+        const acceso = el('ver-punto');
+        acceso.textContent = 'Ver ficha de la zona';
+        acceso.hidden = false;
+        estado.textContent = '';
+        mostrarFicha();
+    }
+
     async function seleccionarPunto(lon, lat, rasgo) {
         consulta?.abort();
         const control = new AbortController();
         consulta = control;
         ficha = null;
         ambito = null;
+        distritoReferencia = null;
         objeto = rasgo;
         el('ver-punto').textContent = 'Ver ficha del punto';
         meteorologia?.abort();
@@ -126,9 +154,10 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
         estado.textContent = 'Cruzando capas territoriales…';
         mostrarFicha();
         try {
-            ficha = await pedir(visor.dataset.ficha, { method: 'POST', signal: control.signal,
+            const resultado = await pedir(visor.dataset.ficha, { method: 'POST', signal: control.signal,
                 body: JSON.stringify({ longitud: lon, latitud: lat }) });
             if (control.signal.aborted) return;
+            ficha = resultado;
             ambito = ambitos.find(item => item.codigo === (ficha.provincia?.codigo || ficha.departamento?.codigo));
             estado.textContent = '';
             mostrarFicha();
@@ -141,8 +170,8 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
         meteorologia?.abort();
         const control = new AbortController();
         meteorologia = control;
-        const distrito = ficha?.capas.find(capa => capa.distrito);
-        const titulo = objeto?.titulo ?? ambito?.nombre ?? (ficha ? 'Punto fuera de los límites disponibles' : 'Elige una región, provincia o punto en el mapa.');
+        const distrito = ficha?.capas.find(capa => capa.distrito) ?? distritoReferencia;
+        const titulo = objeto?.titulo ?? ambito?.nombre ?? distritoReferencia?.region ?? (ficha ? 'Punto fuera de los límites disponibles' : 'Elige una región, provincia o punto en el mapa.');
         ubicacion.textContent = [distrito?.distrito && distrito.distrito !== titulo ? distrito.distrito : null, titulo].filter(Boolean).join(' · ');
 
         for (const filtro of filtros) {
@@ -171,7 +200,7 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
                 if (ambito) cargarClima(tipo, ambito, contenedor, control.signal);
                 else contenedor.append(crear('p', 'Selecciona una región o provincia para consultar su punto de referencia.'));
             } else if (tipo === 'evidencia') {
-                mostrarEvidencia(contenedor, objeto?.ubigeo || distrito?.ubigeo, ambito);
+                mostrarEvidencia(contenedor);
             }
         }
     }
@@ -317,26 +346,90 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
         return link;
     }
 
-    function mostrarEvidencia(contenedor, ubigeo, zona) {
-        contenedor.append(crear('h4', 'Reportes, fotos y noticias'));
-        const seleccionado = incidentes.find(item => item.ubigeo === ubigeo);
-        const piura = seleccionado || zona?.region === 'PE-PIU' || objeto?.fecha === '2017-03-30'
-            || objeto?.fuente?.startsWith('Copernicus EMS');
-        if (!piura) {
-            contenedor.append(crear('p', 'El visor aún no tiene un reporte asociado a esta zona.'),
-                enlace('Consultar el registro oficial de emergencias', 'https://portal.indeci.gob.pe/informe/informe-de-emergencia/'));
+    function contextoEvidencia() {
+        const capa = ficha?.capas.find(item => item.distrito);
+        const ubigeo = objeto?.ubigeo || capa?.ubigeo || distritoReferencia?.ubigeo;
+        const referencia = incidentes.find(item => item.ubigeo === ubigeo);
+        const regionSeleccionada = regiones.find(opcion => opcion.value === ambito?.region);
+        return {
+            ubigeo,
+            distrito: capa?.distrito ?? distritoReferencia?.distrito ?? referencia?.distrito,
+            provincia: ficha?.provincia?.nombre ?? referencia?.provincia ?? (ambito?.codigo !== ambito?.region ? ambito?.nombre : null),
+            region: ficha?.departamento?.nombre ?? distritoReferencia?.region ?? regionSeleccionada?.textContent.trim(),
+            regionCompleta: Boolean(ambito && ambito.codigo === ambito.region && !ficha && !ubigeo),
+            referencia,
+        };
+    }
+
+    function parteDeLaLocalidad(reporte, nivel, nombre) {
+        if (!nombre || !reporte.soloParte) return false;
+        const patron = new RegExp('\\b' + nivel + '\\s+de\\s+(.+?)(?:\\s*[–—,]|\\s+-\\s+|$)', 'i');
+        const local = reporte.titulo.match(patron)?.[1];
+        return Boolean(local && nombrar(local) === nombrar(nombre));
+    }
+
+    function mostrarCobertura(contenedor, zona) {
+        if (!zona.region) {
+            contenedor.replaceChildren(crear('p', 'Selecciona un punto o una región en el mapa para ver su cobertura.', 'geo-cobertura-aviso'));
             return;
         }
-        const filas = seleccionado ? [seleccionado] : incidentes.filter(item => zona?.codigo === 'PE-PIU'
-            || !zona || nombrar(item.provincia) === nombrar(zona.nombre));
-        if (!filas.length) contenedor.append(crear('p', 'Sin cifras verificadas para este ámbito en la selección de reportes.'));
-        if (seleccionado) {
-            const metricas = [[numero.format(seleccionado.personas), 'Personas afectadas']];
-            if (seleccionado.viviendas != null) metricas.push([seleccionado.viviendas, 'Viviendas afectadas']);
-            if (seleccionado.damnificadas != null) metricas.push([seleccionado.damnificadas, 'Personas damnificadas']);
-            contenedor.append(tarjetas(metricas));
+        const relacionados = [...reportesDocumentados, ...partesOficiales]
+            .filter(item => item.region && nombrar(item.region) === nombrar(zona.region))
+            .sort((a, b) => b.corte.localeCompare(a.corte));
+        const mismaZona = reporte => {
+            if (zona.regionCompleta) return true;
+            if (zona.ubigeo || zona.distrito) {
+                return reporte.distritos?.includes(zona.ubigeo) || parteDeLaLocalidad(reporte, 'distrito', zona.distrito);
+            }
+            return zona.provincia && ((reporte.provincia && nombrar(reporte.provincia) === nombrar(zona.provincia))
+                || parteDeLaLocalidad(reporte, 'provincia', zona.provincia));
+        };
+        const locales = relacionados.filter(mismaZona);
+        const nombre = zona.distrito ?? zona.provincia ?? zona.region;
+        const resultado = document.createDocumentFragment();
+        if (locales.length) {
+            const noticias = crear('div', undefined, 'geo-reportajes');
+            noticias.append(...locales.slice(0, 6).map(item => tarjetaNoticia(item, visor.dataset.img)));
+            resultado.append(crear('h5', 'Cobertura de ' + nombre), noticias);
+        } else {
+            resultado.append(crear('p', 'Las fuentes consultadas aún no tienen un reporte vinculado a esta ubicación.', 'geo-cobertura-aviso'));
         }
-        if (filas.length) contenedor.append(tablaIncidentes(filas));
+        if (!zona.regionCompleta && locales.length === 0 && relacionados.length) {
+            const caja = crear('section', undefined, 'geo-cobertura-regional');
+            caja.append(crear('h5', 'Reportes en la región ' + zona.region),
+                crear('p', 'Estos reportes corresponden a otras zonas de la región.'));
+            const lista = crear('ul');
+            for (const item of relacionados.slice(0, 4)) {
+                const li = crear('li');
+                li.append(enlace(item.titulo, item.fuentes[0].url), crear('small', mostrarDia(item.corte.slice(0, 10))));
+                lista.append(li);
+            }
+            caja.append(lista);
+            resultado.append(caja);
+        }
+        if (!locales.length) {
+            resultado.append(enlace('Consultar el registro oficial de emergencias', 'https://portal.indeci.gob.pe/informe/informe-de-emergencia/'));
+        }
+        contenedor.replaceChildren(resultado);
+    }
+
+    function mostrarEvidencia(contenedor) {
+        const zona = contextoEvidencia();
+        contenedor.append(crear('h4', 'Noticias y reportes'));
+        const cobertura = crear('div', undefined, 'geo-cobertura');
+        mostrarCobertura(cobertura, zona);
+        contenedor.append(cobertura);
+        if (!zona.region || nombrar(zona.region) !== 'piura') return;
+
+        const filas = zona.referencia ? [zona.referencia] : !zona.ubigeo ? incidentes.filter(item => zona.regionCompleta
+            || (zona.provincia && nombrar(item.provincia) === nombrar(zona.provincia))) : [];
+        if (filas.length) {
+            const partes = crear('details', undefined, 'geo-evidencia-archivo');
+            partes.append(crear('summary', 'Informes anteriores de INDECI'), tablaIncidentes(filas));
+            contenedor.append(partes);
+        }
+        const archivo = crear('details', undefined, 'geo-evidencia-archivo');
+        archivo.append(crear('summary', 'Archivo satelital de Piura · 2017'));
         const galeria = crear('div', undefined, 'geo-evidencia-galeria');
         for (const foto of imagenes) {
             const link = enlace('', foto.url);
@@ -347,14 +440,14 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
             link.append(img, crear('strong', foto.nombre), crear('small', foto.fuente + ' · ' + foto.fecha));
             galeria.append(link);
         }
-        contenedor.append(crear('h5', 'Archivo satelital de Piura · 2017'), galeria);
         const referencias = crear('ul', undefined, 'geo-evidencia-enlaces');
         for (const noticia of noticias) {
             const item = crear('li');
             item.append(enlace(noticia.titulo + ' · ' + noticia.fuente, noticia.url));
             referencias.append(item);
         }
-        contenedor.append(referencias);
+        archivo.append(galeria, referencias);
+        contenedor.append(archivo);
     }
 
     function tablaIncidentes(filas) {

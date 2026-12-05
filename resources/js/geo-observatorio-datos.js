@@ -3,18 +3,46 @@ const notaPiura = {
     url: 'https://larepublica.pe/sociedad/2026/12/04/fuertes-lluvias-inundan-calles-de-piura-y-provocan-desborde-del-rio-chipillico-vecinos-intentan-proteger-sus-viviendas-399836',
 };
 
+const parteCatacaos = {
+    nombre: 'COEN–INDECI · Reporte 16768 / SINPAD 276284',
+    url: 'https://portal.indeci.gob.pe/emergencias/reporte-complementario-n-o-16684-29-11-2026-coen-indeci-2230-horas-reporte-n-o-1-lluvias-intensas-en-el-distrito-de-catacaos-piura/',
+};
+const anexoCatacaos = 'https://portal.indeci.gob.pe/wp-content/uploads/2026/11/REPORTE-COMPLEMENTARIO-N.%C2%BA-16768-1DIC2026-LLUVIAS-INTENSAS-EN-EL-DISTRITO-DE-CATACAOS-PIURA-5.pdf#page=8';
+
 export const reportesDocumentados = [
     {
+        id: 'catacaos-lluvia-4dic', fecha: '2026-12-04', corte: '2026-12-04T22:03:00-05:00',
+        region: 'Piura', provincia: 'Piura', lugar: 'El Pedregal, Catacaos', distritos: ['200105'],
+        titulo: 'Vecinos reportan lluvias intensas en Catacaos', tipo: 'via', origen: 'RPP Rotafono',
+        resumen: 'El medio recogió reportes vecinales de lluvias y tormenta eléctrica, además de una interrupción eléctrica en El Pedregal.',
+        fuentes: [{ nombre: 'RPP Rotafono · cobertura del 4 de diciembre', url: 'https://rpp.pe/rotafono/emergencias/piura-calles-y-casas-inundadas-en-distintas-zonas-tras-intensas-lluvias-y-vecinos-exigen-ayuda-inmediata-fenomeno-el-nino-video-noticia-1721360' }],
+    },
+    {
+        id: 'catacaos-dren-sechura-276284', fecha: '2026-11-27', corte: '2026-12-01T17:55:00-05:00',
+        region: 'Piura', provincia: 'Piura', lugar: 'La Legua, San Jacinto y Simbilá · Catacaos', distritos: ['200105'],
+        titulo: 'Desborde parcial del dren Sechura en Catacaos', tipo: 'desborde', origen: 'COEN–INDECI',
+        resumen: 'El reporte documenta afectaciones en viviendas, transporte y un establecimiento de salud. La evaluación municipal seguía en curso al cierre del informe.',
+        cauce: 'Dren Sechura',
+        cifras: [[2, 'Locales educativos con daños']],
+        vias: [{ nombre: 'La Legua y San Jacinto', estado: 'Limpieza de vías registrada', detalle: 'La evaluación reportó uso de maquinaria para despejar vías.' }],
+        fuentes: [parteCatacaos, { nombre: 'Anexo fotográfico · COEN–INDECI', url: anexoCatacaos }],
+        medios: [
+            { archivo: 'catacaos-lluvias-26nov-2026.jpg', alt: 'Vivienda anegada tras las lluvias en Catacaos', credito: 'Vivienda anegada · COEN–INDECI · 26 nov. 2026', url: anexoCatacaos },
+            { archivo: 'catacaos-limpieza-28nov-2026.jpg', alt: 'Trabajos de limpieza de vías en Catacaos', credito: 'Limpieza de vías · COEN–INDECI · 28 nov. 2026', url: anexoCatacaos.replace('#page=8', '#page=7') },
+        ],
+    },
+    {
         id: 'aniegos-piura-diciembre', fecha: '2026-12-04', corte: '2026-12-04T19:39:00-05:00',
-        region: 'Piura', lugar: 'Piura, Castilla y Veintiséis de Octubre', distritos: ['200101', '200104', '200115'],
+        region: 'Piura', provincia: 'Piura', lugar: 'Piura, Castilla y Veintiséis de Octubre', distritos: ['200101', '200104', '200115'],
         titulo: 'Calles anegadas en Piura y Castilla', tipo: 'via', origen: 'Prensa',
         resumen: 'La lluvia de la tarde afectó calles del centro de Piura, Castilla y Veintiséis de Octubre. Se reportó acumulación de agua en Alfonso Ugarte y El Chilcal.',
         vias: [{ nombre: 'Centro de Piura, Castilla y Veintiséis de Octubre', estado: 'Anegamientos reportados', detalle: 'La cobertura consultada identifica sectores. El estado de cada calle requiere confirmación local.' }],
         fuentes: [notaPiura, { nombre: 'RPP Noticias · video de Veintiséis de Octubre', url: 'https://www.youtube.com/watch?v=De55aoGocVA' }],
+        medios: [{ imagen: 'https://i.ytimg.com/vi/De55aoGocVA/hqdefault.jpg', alt: 'Vista previa del video de RPP sobre aniegos en Veintiséis de Octubre', credito: 'Vista previa de video · RPP Noticias', url: 'https://www.youtube.com/watch?v=De55aoGocVA' }],
     },
     {
         id: 'rio-chipillico', fecha: '2026-12-04', corte: '2026-12-04T17:33:00-05:00',
-        region: 'Piura', lugar: 'Centro poblado Chipillico, Las Lomas', distritos: ['200111'],
+        region: 'Piura', provincia: 'Piura', lugar: 'Centro poblado Chipillico, Las Lomas', distritos: ['200111'],
         titulo: 'Desborde del río Chipillico', tipo: 'desborde', origen: 'Prensa',
         resumen: 'RPP reportó que la crecida del Chipillico afectó un puente del centro poblado. La información consultada documenta afectación del puente.',
         cauce: 'Río Chipillico',
@@ -23,7 +51,7 @@ export const reportesDocumentados = [
     },
     {
         id: 'vichayito-276852', fecha: '2026-12-03', corte: '2026-12-04T00:55:00-05:00',
-        region: 'Piura', lugar: 'Vichayito, distrito de Los Órganos', distritos: ['200705'],
+        region: 'Piura', provincia: 'Talara', lugar: 'Vichayito, distrito de Los Órganos', distritos: ['200705'],
         titulo: 'Ruta PI-500 interrumpida a la altura de La Hamaca', tipo: 'cierre', origen: 'COEN–INDECI',
         resumen: 'El agua de la quebrada dañó la plataforma vial y una tubería matriz en Vichayito. El parte preliminar registró daños en viviendas y vías.',
         vias: [
@@ -34,7 +62,7 @@ export const reportesDocumentados = [
     },
     {
         id: 'polvora-276427', fecha: '2026-11-30', corte: '2026-12-04T12:34:00-05:00',
-        region: 'San Martín', lugar: 'Pólvora, provincia de Tocache', distritos: ['221003'],
+        region: 'San Martín', provincia: 'Tocache', lugar: 'Pólvora, provincia de Tocache', distritos: ['221003'],
         titulo: 'Desborde del río Pacota en Pólvora', tipo: 'desborde', origen: 'COEN–INDECI',
         resumen: 'El desborde del río Pacota dañó viviendas del centro poblado de Pólvora, en la provincia de Tocache.',
         cauce: 'Río Pacota',
@@ -43,7 +71,7 @@ export const reportesDocumentados = [
     },
     {
         id: 'inundacion-piura-noviembre', fecha: '2026-11-26', corte: '2026-12-01T16:40:00-05:00',
-        region: 'Piura', lugar: 'Distrito de Piura', distritos: ['200101'],
+        region: 'Piura', provincia: 'Piura', lugar: 'Distrito de Piura', distritos: ['200101'],
         titulo: 'Inundación del 26 de noviembre en Piura', tipo: 'cierre', origen: 'COEN–INDECI',
         resumen: 'La saturación del suelo y la capacidad limitada de drenaje produjeron daños en viviendas, centros educativos, locales públicos e infraestructura vial.',
         cifras: [[15, 'Centros educativos afectados']],
@@ -56,7 +84,7 @@ export const reportesDocumentados = [
     },
     {
         id: 'tambogrande-275834', fecha: '2026-11-22', corte: '2026-11-24T06:50:00-05:00',
-        region: 'Piura', lugar: 'Tambo Grande · A. H. Carlos Mariátegui', distritos: ['200114'],
+        region: 'Piura', provincia: 'Piura', lugar: 'Tambo Grande · A. H. Carlos Mariátegui', distritos: ['200114'],
         titulo: 'Lluvias y daños en Tambo Grande', tipo: 'desborde', origen: 'COEN–INDECI',
         resumen: 'El parte registró daños en viviendas y en una institución educativa. También documentó la activación de las quebradas San Francisco, Socarrón y Bonapira.',
         cauce: 'Quebradas San Francisco, Socarrón y Bonapira',
@@ -65,7 +93,7 @@ export const reportesDocumentados = [
     },
     {
         id: 'sapillica-quebradas', fecha: '2026-11-26', corte: '2026-12-03T23:45:00-05:00',
-        region: 'Piura', lugar: 'Sapillica, provincia de Ayabaca', distritos: ['200208'],
+        region: 'Piura', provincia: 'Ayabaca', lugar: 'Sapillica, provincia de Ayabaca', distritos: ['200208'],
         titulo: 'Activación de quebradas en Sapillica', tipo: 'desborde', origen: 'COEN–INDECI',
         resumen: 'COEN registró daños en viviendas e infraestructura de transporte por la activación de las quebradas Coletas, Timbes Huabal y Huancan.',
         cauce: 'Quebradas Coletas, Timbes Huabal y Huancan',
@@ -74,7 +102,7 @@ export const reportesDocumentados = [
     },
     {
         id: 'rio-tumbes-el-prado', fecha: '2026-11-17', corte: '2026-11-18T16:30:00-05:00',
-        region: 'Tumbes', lugar: 'El Prado, distrito de Pampas de Hospital', distritos: ['240104'],
+        region: 'Tumbes', provincia: 'Tumbes', lugar: 'El Prado, distrito de Pampas de Hospital', distritos: ['240104'],
         titulo: 'Desborde del río Tumbes en El Prado', tipo: 'desborde', origen: 'COEN–INDECI',
         resumen: 'El desborde provocó afectación de vías y terrenos agrícolas en El Prado.',
         cauce: 'Río Tumbes',

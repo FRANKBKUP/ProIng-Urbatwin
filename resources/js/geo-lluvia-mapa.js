@@ -67,6 +67,9 @@ export function iniciarLluviaMapa(visor, pedir) {
     let region = regionAtlas.value || 'PE';
     let pasos = [];
     let urlSatelital = '';
+    let revisionSatelital = 0;
+    let faltanTeselas = false;
+    let faltaConsulta = false;
     let fotograma = 0;
     let claveCargada = '';
     let consultaPronostico = '';
@@ -86,13 +89,21 @@ export function iniciarLluviaMapa(visor, pedir) {
         }, 'puntos-lugares');
         el('ayuda-lluvia').textContent = 'Satélite y agua superficial';
         abrir.disabled = casilla.disabled = false;
-        mapa.on('error', ({ sourceId }) => {
-            if (sourceId === capaRaster && urlSatelital) {
-                errorTeselas.hidden = false;
-                reintentar.hidden = false;
-            }
+        mapa.on('error', ({ sourceId, error }) => {
+            if (sourceId !== capaRaster || !urlSatelital) return;
+            if (error?.revisionSatelital && error.revisionSatelital !== String(revisionSatelital)) return;
+            faltanTeselas = true;
+            mostrarEstadoCarga();
         });
     }
+
+    function mostrarEstadoCarga() {
+        errorTeselas.hidden = !faltanTeselas;
+        reintentar.hidden = !faltanTeselas && !faltaConsulta;
+        reintentar.textContent = faltanTeselas ? 'Reintentar este fotograma' : 'Volver a consultar';
+    }
+
+    errorTeselas.textContent = 'NASA aún no muestra todos los sectores de este fotograma. En las zonas sin imagen, la cobertura es desconocida. Puedes reintentar o revisar la imagen anterior.';
 
     function cambiarRegion(codigo) {
         const siguiente = codigo || 'PE';
@@ -186,6 +197,8 @@ export function iniciarLluviaMapa(visor, pedir) {
             mapa.removeSource(capaRaster);
         }
         urlSatelital = '';
+        faltanTeselas = faltaConsulta = false;
+        mostrarEstadoCarga();
         reproducir.disabled = hora.disabled = true;
         el('hora-actual').textContent = '';
         el('tiempo-controles').hidden = el('lluvia-datos').hidden = el('lluvia-boletin').hidden = true;
@@ -214,8 +227,8 @@ export function iniciarLluviaMapa(visor, pedir) {
         const satelite = capasSatelitales[modo];
         conservar = conservar && claveCargada === clave && pasos.length > 0;
         if (!conservar) restablecer();
-        reintentar.hidden = true;
-        errorTeselas.hidden = true;
+        faltaConsulta = false;
+        mostrarEstadoCarga();
         estado.textContent = satelite ? 'Buscando imágenes de NASA…'
             : modo === 'pronostico' ? 'Actualizando el pronóstico…' : '';
         if (modo === 'pronostico') {
@@ -247,10 +260,11 @@ export function iniciarLluviaMapa(visor, pedir) {
             visor.classList.add('geo-lluvia-activa');
             if (satelite) {
                 const ultimo = pasos.at(-1);
-                estado.textContent = satelite.nombre + ' · última imagen: ' + (ultimo.etiqueta ?? fechaLocal(ultimo.fecha))
+                estado.textContent = satelite.nombre + ' · último fotograma anunciado: ' + (ultimo.etiqueta ?? fechaLocal(ultimo.fecha))
                     + (datos.desactualizado ? ' · actualización pendiente.' : '.');
             }
-            reintentar.hidden = !datos.desactualizado;
+            faltaConsulta = Boolean(datos.desactualizado);
+            mostrarEstadoCarga();
             hora.max = pasos.length - 1;
             hora.disabled = reproducir.disabled = pasos.length < 2;
             el('tiempo-controles').hidden = false;
@@ -264,7 +278,8 @@ export function iniciarLluviaMapa(visor, pedir) {
             estado.textContent = error.status === 429 ? 'Se alcanzó el límite de consultas. Intenta en un minuto.'
                 : conservar ? 'La actualización falló. Sigue disponible la última serie consultada.'
                     : 'Esta fuente no respondió. Puedes elegir otra fuente o volver a consultar.';
-            reintentar.hidden = false;
+            faltaConsulta = true;
+            mostrarEstadoCarga();
             if (modo === 'pronostico') {
                 el('lluvia-dialogo-periodo').textContent = estado.textContent;
                 const intentar = document.createElement('button');
@@ -277,20 +292,21 @@ export function iniciarLluviaMapa(visor, pedir) {
         }
     }
 
-    function mostrarSatelite(capa, fecha) {
+    function mostrarSatelite(capa, fecha, reintento = false) {
         const url = teselaSatelital(capa, fecha);
-        if (url === urlSatelital) return;
+        if (!reintento && url === urlSatelital) return;
         urlSatelital = url;
-        errorTeselas.hidden = true;
-        reintentar.hidden = true;
+        faltanTeselas = false;
+        mostrarEstadoCarga();
+        const tesela = url + '?vista=' + ++revisionSatelital;
         const fuente = mapa.getSource(capaRaster);
         if (fuente) {
-            fuente.setTiles([url]);
+            fuente.setTiles([tesela]);
             return;
         }
 
         mapa.addSource(capaRaster, {
-            type: 'raster', tiles: [url], tileSize: dimensionesTesela.lado, maxzoom: capa.zoom, bounds: [-84, -20, -67, 2],
+            type: 'raster', tiles: [tesela], tileSize: dimensionesTesela.lado, maxzoom: capa.zoom, bounds: [-84, -20, -67, 2],
             attribution: '<a href="' + capa.pagina + '">' + capa.nombre + ' · GIBS</a>',
         });
         mapa.addLayer({
@@ -457,7 +473,16 @@ export function iniciarLluviaMapa(visor, pedir) {
         });
     });
     cerrar.addEventListener('click', () => { detener(); abrir.focus(); });
-    reintentar.addEventListener('click', () => cargar(errorTeselas.hidden));
+    reintentar.addEventListener('click', () => {
+        const capa = capasSatelitales[modo];
+        const paso = pasos[fotograma];
+        if (faltanTeselas && capa && paso) {
+            pausar();
+            mostrarSatelite(capa, paso.fecha, true);
+        } else {
+            cargar(true);
+        }
+    });
     opacidad.addEventListener('input', actualizarApariencia);
     el('lluvia-datos').addEventListener('click', () => mostrarGrafico());
     elegirPunto.addEventListener('change', dibujarPronostico);

@@ -94,14 +94,23 @@ addProtocol('urbantwin-satelite', async ({ url }, { signal }) => {
     const [, fecha, z, y, x] = solicitud.pathname.split('/');
     if (!capa) throw new Error('Capa satelital desconocida');
 
-    const central = await descargar(teselaOriginal(capa, fecha, z, y, x));
-    signal.throwIfAborted();
-    const imagen = await createImageBitmap(central);
+    const origen = teselaOriginal(capa, fecha, z, y, x);
+    const descarga = descargar(origen);
+    let imagen;
     try {
+        const central = await descarga;
+        signal.throwIfAborted();
+        imagen = await createImageBitmap(central);
         signal.throwIfAborted();
         const suavizado = capa.diario ? 0 : 1.18 * 2 ** (+z - capa.zoom);
         return { data: await presentar(imagen, modo, suavizado) };
+    } catch (error) {
+        signal.throwIfAborted();
+        if (teselas.get(origen) === descarga) teselas.delete(origen);
+        throw Object.assign(new Error(error.message, { cause: error }), {
+            revisionSatelital: solicitud.searchParams.get('vista'),
+        });
     } finally {
-        imagen.close();
+        imagen?.close();
     }
 });

@@ -17,11 +17,15 @@
     </fieldset>
     <p class="geo-unidad">1 milímetro de lluvia (mm) equivale a 1 litro de agua por metro cuadrado. Por ejemplo, 10 mm son 10 litros sobre cada metro cuadrado.</p>
     <p id="geo-ficha-estado" role="status"></p>
+    <aside class="geo-ayuda-contextual" aria-label="Ayuda de la ficha">
+        <p><strong>Cómo leer la ficha.</strong> Cada noticia identifica su zona, fecha y fuente. Las cifras se publican por informe.</p>
+        <button class="btn-sec" type="button" data-guia-contexto="ficha" aria-haspopup="dialog">Ayuda de la ficha</button>
+    </aside>
+    <div id="geo-ficha-evidencia"></div>
     <div id="geo-ficha-territorio"></div>
     <div id="geo-ficha-capas" class="geo-ficha-capas"></div>
     <div id="geo-ficha-pronostico" hidden></div>
     <div id="geo-ficha-historico" hidden></div>
-    <div id="geo-ficha-evidencia"></div>
     <div class="geo-fuentes-lluvia">
         <a href="https://www.senamhi.gob.pe/?p=aviso-meteorologico" target="_blank" rel="noopener noreferrer">Avisos de SENAMHI</a>
         <a href="https://enfen.imarpe.gob.pe/comunicados/" target="_blank" rel="noopener noreferrer">Comunicados ENFEN</a>
