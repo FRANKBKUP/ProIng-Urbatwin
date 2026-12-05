@@ -102,19 +102,20 @@
             document.querySelectorAll('#menu-principal .enlace').forEach(enlace => {
                 enlace.title = enlace.textContent.trim();
             });
-            let estadoMenu = leer('urbantwin:menu') || (innerWidth < 760 ? 'oculto' : 'abierto');
+            const visorMovil = document.body.classList.contains('modo-portal') && innerWidth <= 880;
+            let estadoMenu = visorMovil ? 'oculto' : leer('urbantwin:menu') || (innerWidth < 760 ? 'oculto' : 'abierto');
             if (estadoMenu === 'cerrado') estadoMenu = 'oculto';
-            const actualizarMenu = () => {
+            const actualizarMenu = (persistir = true) => {
                 const contraido = estadoMenu === 'contraido';
                 raiz.classList.toggle('menu-contraido', contraido);
                 raiz.classList.toggle('menu-oculto', estadoMenu === 'oculto');
                 contraerMenu.setAttribute('aria-pressed', String(contraido));
                 contraerMenu.setAttribute('aria-label', contraido ? 'Expandir menú' : 'Contraer menú');
                 contraerMenu.title = contraido ? 'Expandir menú' : 'Contraer menú';
-                recordar('urbantwin:menu', estadoMenu);
+                if (persistir) recordar('urbantwin:menu', estadoMenu);
                 window.dispatchEvent(new Event('resize'));
             };
-            actualizarMenu();
+            actualizarMenu(!visorMovil);
             contraerMenu.addEventListener('click', () => {
                 estadoMenu = estadoMenu === 'contraido' ? 'abierto' : 'contraido';
                 actualizarMenu();

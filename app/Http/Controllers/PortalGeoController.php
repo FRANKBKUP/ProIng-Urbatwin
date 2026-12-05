@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\Catalogo\CapasPublicadas;
 use App\Services\Territorio\AtlasTerritorial;
 use App\Services\Territorio\EspaciosCiudadanos;
+use App\Services\Territorio\ReportesCoen;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -46,6 +47,11 @@ class PortalGeoController extends Controller
     public function capa(int $capa): JsonResponse
     {
         return response()->json($this->capas->mapa($capa))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function actualidad(ReportesCoen $reportes): JsonResponse
+    {
+        return response()->json($reportes->consultar());
     }
 
     public function consultar(Request $request, int $capa): JsonResponse

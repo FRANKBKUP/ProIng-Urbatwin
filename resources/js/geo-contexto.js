@@ -1,7 +1,7 @@
 import { huellaPiura, incidentes } from './geo-evidencia.js';
 
 const capasAgua = ['agua-interior', 'cauce-linea', 'agua-nombre', 'agua-nombre-linea', 'lago-titicaca'];
-const capasIncidente = ['eventos-indeci', 'huella-oficial-linea', 'huella-oficial-relleno'];
+const capasHuella = ['huella-oficial-linea', 'huella-oficial-relleno'];
 const tipoAgua = { lake: 'Lago o laguna', river: 'Río', canal: 'Canal', stream: 'Quebrada o arroyo', pond: 'Estanque' };
 
 export function iniciarContextoMapa(mapa, visor) {
@@ -70,7 +70,18 @@ export function iniciarContextoMapa(mapa, visor) {
         actualizar();
     };
     controlar(agua, capasAgua);
-    controlar(reportes, capasIncidente);
+    controlar(reportes, ['eventos-indeci']);
+    const huellaVisible = () => {
+        const aguaSatelital = visor.classList.contains('geo-lluvia-activa') && el('tiempo').dataset.fuente === 'inundacion';
+        return (reportes.checked || visor.dataset.archivoMapa === 'huella') && !aguaSatelital;
+    };
+    const actualizarHuella = () => {
+        for (const id of capasHuella) mapa.setLayoutProperty(id, 'visibility', huellaVisible() ? 'visible' : 'none');
+    };
+    reportes.addEventListener('change', actualizarHuella);
+    visor.addEventListener('lluvia:visualizacion', actualizarHuella);
+    visor.addEventListener('observatorio:archivo', actualizarHuella);
+    actualizarHuella();
 
     return function inspeccionar(punto) {
         const caja = [[punto.x - 5, punto.y - 5], [punto.x + 5, punto.y + 5]];
@@ -80,7 +91,7 @@ export function iniciarContextoMapa(mapa, visor) {
             if (incidente) return { ...incidente, detalle: incidente.personas + ' personas afectadas · distrito de ' + incidente.distrito,
                 fuente: 'COEN–INDECI · corte ' + incidente.fecha };
         }
-        if (reportes.checked && mapa.queryRenderedFeatures(punto, { layers: ['huella-oficial-relleno'] }).length) {
+        if (huellaVisible() && mapa.queryRenderedFeatures(punto, { layers: ['huella-oficial-relleno'] }).length) {
             return huellaPiura;
         }
         if (!agua.checked) return null;

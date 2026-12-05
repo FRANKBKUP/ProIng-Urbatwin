@@ -7,6 +7,7 @@ import { iniciarPersonas } from './personas-mapa.js';
 import { iniciarExploracion } from './geo-exploracion.js';
 import { iniciarContextoMapa } from './geo-contexto.js';
 import { iniciarLluviaMapa } from './geo-lluvia-mapa.js';
+import { iniciarObservatorio } from './geo-observatorio.js';
 
 const mapaBase = {
     urbano: {
@@ -54,7 +55,7 @@ function estiloInicial(satelite) {
         },
         layers: [
             { id: 'fondo', type: 'background', paint: { 'background-color': '#dce7eb' } },
-            ...Object.keys(fuentesBase).map(id => ({ id, type: 'raster', source: id, layout: { visibility: 'none' },
+            ...Object.keys(fuentesBase).map(id => ({ id, type: 'raster', source: id, layout: { visibility: id === 'urbano' ? 'visible' : 'none' },
                 paint: { 'raster-saturation': id === 'urbano' ? -0.45 : 0 } })),
             { id: 'cobertura-borde', type: 'line', source: 'cobertura', paint: {
                 'line-color': '#27475d', 'line-width': 2, 'line-dasharray': [3, 2],
@@ -130,10 +131,15 @@ function iniciarVisor() {
         panel.inert = !visible;
         fondoPanel.hidden = !visible || !movil.matches;
         botonPanel.setAttribute('aria-expanded', String(visible));
-        if (moverFoco) (visible ? el('buscar-ambito') : botonPanel).focus();
+        if (moverFoco) (visible ? el('region') : botonPanel).focus();
     }
 
     actualizarPanel(panelVisible);
+    const observatorio = iniciarObservatorio(visor, pedir,
+        () => { if (movil.matches) actualizarPanel(false, true); }, lluvia.detener);
+    for (const boton of visor.querySelectorAll('[data-observatorio]')) {
+        boton.addEventListener('click', () => actualizarPanel(true, movil.matches));
+    }
     botonPanel.addEventListener('click', () => actualizarPanel(!panelVisible, true));
     fondoPanel.addEventListener('click', () => actualizarPanel(false, true));
     el('cerrar-panel').addEventListener('click', () => actualizarPanel(false, true));
@@ -207,20 +213,23 @@ function iniciarVisor() {
             mapa.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
             mapa.addControl(new AttributionControl({ compact: true }), 'bottom-right');
             mapa.once('load', () => {
+                if (avisoMapa.textContent === 'Cargando mapa…') aviso('');
+            });
+            mapa.once('style.load', () => {
                 mapaListo = true;
                 for (const control of [base, relieve, medir, el('centrar'), mostrarCapa, curvas, el('tema-opacidad')]) {
                     control.disabled = false;
                 }
-                cambiarBase();
                 contextoMapa = iniciarContextoMapa(mapa, visor);
                 lluvia.conectar(mapa);
+                observatorio.conectar(mapa);
                 atlas = iniciarAtlas(mapa, visor, temas, cambiarModo, pedir,
                     punto => lluvia.inspeccionar(punto) ?? contextoMapa(punto));
                 exploracion.conectar();
                 iniciarPersonas(mapa, visor, (lon, lat) => enfocarPunto(lon, lat, 13, false), pedir);
                 dibujarCapa();
                 dibujarLugares();
-                lluvia.encuadrarSiActivo();
+                lluvia.encuadrarSiActivo(atlas.encuadrar);
                 if (puntoActual) {
                     moverAlPunto(puntoActual);
                     analizarPunto(puntoActual);
@@ -354,6 +363,7 @@ function iniciarVisor() {
         if (!mapa?.getLayer('atlas-tema-color')) return;
         const amortiguacion = visor.classList.contains('geo-lluvia-activa') ? .46 : 1;
         mapa.setPaintProperty('atlas-tema-color', 'fill-opacity', Number(el('tema-opacidad').value) * amortiguacion / 100);
+        mapa.setPaintProperty('atlas-tema-renglones', 'line-opacity', .82 * amortiguacion ** 2);
     }
 
     function cambiarCurvas() {

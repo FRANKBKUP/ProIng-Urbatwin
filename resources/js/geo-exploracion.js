@@ -72,7 +72,7 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
             }
         }
     });
-    buscar.closest('section').addEventListener('focusout', evento => {
+    buscar.closest('.geo-localizar').addEventListener('focusout', evento => {
         if (!evento.currentTarget.contains(evento.relatedTarget)) sugerencias.hidden = true;
     });
     sugerencias.addEventListener('keydown', evento => {

@@ -31,6 +31,11 @@ class AtlasController extends Controller
         return response()->json($this->atlas->provincia($provincia));
     }
 
+    public function distrito(string $ubigeo): JsonResponse
+    {
+        return response()->json($this->atlas->distrito($ubigeo));
+    }
+
     public function equipo(): JsonResponse
     {
         return response()->json(['personas' => $this->atlas->equipo()])->header('Cache-Control', 'private, no-store');

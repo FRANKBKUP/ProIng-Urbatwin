@@ -46,6 +46,24 @@ class AtlasTerritorial
         ];
     }
 
+    public function distrito(string $ubigeo): array
+    {
+        $fila = DB::table('geo.zonas_tematicas as z')->join('geo.temas as t', 't.codigo', '=', 'z.tema')
+            ->where('z.ubigeo', $ubigeo)->where('t.tipo', 'riesgo')->whereNull('t.retirada_en')
+            ->orderBy('z.tema')->orderBy('z.id')
+            ->select('z.distrito as nombre')
+            ->selectRaw('ST_AsGeoJSON(ST_Multi(ST_SimplifyPreserveTopology(z.geom, 0.0006)), 6) AS geometria')
+            ->selectRaw('ST_XMin(z.geom) AS oeste, ST_YMin(z.geom) AS sur, ST_XMax(z.geom) AS este, ST_YMax(z.geom) AS norte')
+            ->first();
+        abort_if($fila === null, 404);
+
+        return [
+            'nombre' => $fila->nombre,
+            'limites' => [[$fila->oeste, $fila->sur], [$fila->este, $fila->norte]],
+            'geometria' => json_decode($fila->geometria, true, 512, JSON_THROW_ON_ERROR),
+        ];
+    }
+
     public function equipo(): Collection
     {
         return DB::table('app.referencias_equipo as r')

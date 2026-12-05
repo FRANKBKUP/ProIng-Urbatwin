@@ -3,7 +3,7 @@
 @section('modo', 'modo-portal')
 
 @section('barra-superior')
-    <div class="geo-toolbar"><div><h1>Visor territorial</h1></div></div>
+    <div class="geo-toolbar"><div><h1>Visor de lluvias</h1></div></div>
 @endsection
 
 @push('estilos')
@@ -14,17 +14,28 @@
     <div class="geo-workspace" id="visor-geo" data-vista="{{ $vistaAtlas }}" data-modo="{{ $vistaAtlas === 'huella' ? 'huella' : 'atlas' }}"
         data-limites="{{ route('geo.atlas.limites') }}" data-teselas="{{ url('/api/geo/atlas') }}"
         data-ficha="{{ route('geo.atlas.ficha') }}" data-lluvia="{{ route('geo.lluvia', ['producto' => '__producto__', 'codigo' => '__codigo__']) }}"
+        data-actualidad="{{ route('geo.actualidad') }}" data-distrito="{{ route('geo.atlas.distrito', ['ubigeo' => '__codigo__']) }}"
         data-huella="{{ asset('piura-huella-2017.geojson') }}" data-titicaca="{{ asset('lago-titicaca.geojson') }}" data-img="{{ asset('img') }}"
         data-provincia="{{ route('geo.atlas.provincia', ['provincia' => '__codigo__']) }}" data-equipo="{{ route('geo.atlas.equipo') }}"
         data-perfiles="{{ route('geo.perfil.mapa') }}" data-pronostico="{{ url('/api/geo/pronostico') }}"
         data-lugares="{{ route('geo.lugares.mapa') }}" data-guardar="{{ route('geo.lugares.guardar') }}"
         data-lugar="{{ $lugar }}" data-grupo="{{ $grupo }}" data-satelite="{{ config('territorio.satelite_academico') ? '1' : '0' }}">
+        <nav class="geo-rutas" aria-label="Navegación del visor">
+            <div class="geo-rutas-periodo" role="group" aria-label="Período del visor">
+                <button class="btn-sec" type="button" data-observatorio="actualidad" aria-pressed="true" aria-controls="geo-observatorio">Actualidad</button>
+                <button class="btn-sec" type="button" data-observatorio="historico" aria-pressed="false" aria-controls="geo-observatorio">Histórico</button>
+            </div>
+            <div class="geo-rutas-acciones">
+                <button class="btn-sec" type="button" id="geo-pronostico-abrir" aria-haspopup="dialog" disabled>Pronóstico 24 h</button>
+                <button class="btn-sec" type="button" data-abrir-dialogo="guia-visor">Cómo usar</button>
+            </div>
+        </nav>
         <section class="geo-viewport" aria-label="Mapa interactivo">
             <div class="geo-map" id="mapa-geo"></div>
             <div class="geo-mapa-barra" aria-label="Herramientas principales">
                 <button class="btn geo-accion-panel" id="geo-ampliar" type="button" aria-controls="geo-panel-lectura" aria-expanded="true">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
-                    <span>Explorar</span>
+                    <span>Reportes</span>
                 </button>
                 <button class="btn-sec" id="geo-pantalla" type="button" aria-pressed="false" aria-label="Pantalla completa">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
@@ -32,9 +43,8 @@
                 </button>
                 <button class="btn-sec" id="geo-lluvia-abrir" type="button" aria-controls="geo-tiempo" aria-expanded="false" disabled>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15a4 4 0 1 1 1-7 6 6 0 0 1 11 2 3 3 0 1 1 1 5M8 18l-1 2m5-2-1 2m5-2-1 2"/></svg>
-                    Lluvia
+                    Mapa de lluvias
                 </button>
-                <button class="btn-sec geo-episodio-boton" id="geo-lluvia-piura" type="button" aria-controls="geo-tiempo" aria-expanded="false">Piura · 26–29 nov.</button>
             </div>
             <details class="geo-map-tools geo-ajustes">
                 <summary>Mapa base y medidas</summary>
@@ -53,6 +63,7 @@
                 </div>
             </details>
             <p id="geo-mapa-estado" class="geo-mapa-estado" role="status">Cargando mapa…</p>
+            <p id="geo-ambito-reporte" class="geo-ambito-reporte" role="status" hidden></p>
             <button type="button" class="btn geo-boton-punto" id="geo-ver-punto" aria-haspopup="dialog" hidden>Ver ficha del punto</button>
             <p id="geo-medida" class="geo-medida" role="status" hidden></p>
             <div class="geo-legend geo-legend-huella" aria-label="Leyenda de huellas">
@@ -62,49 +73,75 @@
             <div id="geo-atlas-leyenda" class="geo-legend geo-legend-atlas" aria-label="Leyenda de la capa"></div>
             <div class="geo-tiempo" id="geo-tiempo" hidden>
                 <div class="geo-tiempo-cabecera">
-                    <strong id="geo-tiempo-titulo">Lluvia en el mapa</strong>
-                    <button type="button" class="btn-sec" id="geo-cerrar-tiempo" aria-label="Cerrar mapa de precipitación">×</button>
+                    <div>
+                        <p>Mapa de lluvias</p>
+                        <h2 id="geo-tiempo-titulo">Precipitación satelital</h2>
+                    </div>
+                    <button type="button" class="btn-sec" id="geo-cerrar-tiempo" aria-label="Cerrar mapa de lluvias">×</button>
                 </div>
-                <div class="geo-tiempo-modos" role="group" aria-label="Fuente de la animación">
-                    <button type="button" class="btn-sec" data-lluvia-modo="episodio" aria-pressed="false">Estaciones</button>
-                    <button type="button" class="btn-sec" data-lluvia-modo="pronostico" aria-pressed="true">Pronóstico 24 h</button>
-                    <button type="button" class="btn-sec" data-lluvia-modo="satelite" aria-pressed="false">Satélite reciente</button>
+                <div class="geo-tiempo-cuerpo">
+                    <div class="geo-tiempo-ubicacion">
+                        <label for="geo-lluvia-region">Región
+                            <select id="geo-lluvia-region">
+                                <option value="">Todo el Perú</option>
+                                @foreach($departamentosAtlas as $departamento)
+                                    <option value="{{ $departamento->codigo }}">{{ $departamento->nombre }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <button type="button" class="btn-sec" id="geo-lluvia-ciudad">Ir a Piura ciudad</button>
+                    </div>
+                    <div class="geo-tiempo-modos" role="group" aria-label="Capas meteorológicas">
+                        <button type="button" class="btn-sec" data-lluvia-modo="satelite" aria-label="Lluvia satelital" aria-pressed="true">Lluvia<span> satelital</span></button>
+                        <button type="button" class="btn-sec" data-lluvia-modo="inundacion" aria-label="Agua superficial" aria-pressed="false">Agua<span> superficial</span></button>
+                        <button type="button" class="btn-sec" data-lluvia-modo="episodio" aria-label="Estaciones de Piura" aria-pressed="false">Estaciones<span> Piura</span></button>
+                    </div>
+                    <p id="geo-tiempo-estado" role="status"></p>
+                    <p id="geo-tiempo-error-mapa" role="status" hidden>Parte de la imagen satelital quedó sin cargar.</p>
+                    <button type="button" class="btn-sec" id="geo-intentar-tiempo" hidden>Volver a consultar</button>
+                    <ul class="geo-tiempo-escala" id="geo-tiempo-escala" aria-label="Leyenda de la capa de lluvia"></ul>
+                    <div class="geo-tiempo-controles" id="geo-tiempo-controles" hidden>
+                        <div class="geo-tiempo-fotogramas">
+                            <button type="button" class="btn-sec" id="geo-reproducir">Reproducir</button>
+                            <button type="button" class="btn-sec" id="geo-hora-anterior" aria-label="Fotograma anterior">‹</button>
+                            <button type="button" class="btn-sec" id="geo-hora-siguiente" aria-label="Fotograma siguiente">›</button>
+                        </div>
+                        <output id="geo-hora-actual" for="geo-hora"></output>
+                        <input aria-label="Fecha u hora de la capa" aria-describedby="geo-hora-actual" id="geo-hora" type="range" min="0" max="0" value="0" step="1">
+                    </div>
+                    <p class="geo-lluvia-unidad" id="geo-tiempo-unidad"></p>
+                    <div class="geo-lluvia-acciones">
+                        <button type="button" class="btn-sec" id="geo-lluvia-datos" aria-haspopup="dialog" hidden>Ver datos y gráfico</button>
+                        <a id="geo-lluvia-boletin" href="#" target="_blank" rel="noopener noreferrer" hidden>Boletín de la medición</a>
+                        <a id="geo-lluvia-fuente-mapa" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
+                        <a id="geo-lluvia-leyenda-nasa" href="#" target="_blank" rel="noopener noreferrer" hidden>Leyenda NASA</a>
+                        <a href="https://portal.indeci.gob.pe/emergencias/" target="_blank" rel="noopener noreferrer">Reportes COEN</a>
+                    </div>
+                    <label class="geo-tiempo-opacidad" for="geo-lluvia-opacidad">Opacidad <input type="range" id="geo-lluvia-opacidad" min="10" max="100" value="75"></label>
                 </div>
-                <p id="geo-tiempo-estado" role="status"></p>
-                <button type="button" class="btn-sec" id="geo-intentar-tiempo" hidden>Volver a consultar</button>
-                <div class="geo-tiempo-controles" id="geo-tiempo-controles" hidden>
-                    <button type="button" class="btn-sec" id="geo-reproducir">Reproducir</button>
-                    <label for="geo-hora"><output id="geo-hora-actual" for="geo-hora"></output></label>
-                    <input id="geo-hora" type="range" min="0" max="0" value="0" step="1">
-                </div>
-                <p class="geo-tiempo-escala"><i aria-hidden="true"></i><span id="geo-tiempo-escala">Lluvia estimada · menor a mayor</span></p>
-                <p class="geo-lluvia-unidad" id="geo-tiempo-unidad">1 mm equivale a 1 litro de agua por m².</p>
-                <div class="geo-lluvia-acciones">
-                    <button type="button" class="btn-sec" id="geo-lluvia-datos" aria-haspopup="dialog" hidden>Ver datos y gráfico</button>
-                    <a id="geo-lluvia-boletin" href="#" target="_blank" rel="noopener noreferrer" hidden>Boletín de la medición</a>
-                </div>
-                <p class="geo-tiempo-nasa"><a href="https://worldview.earthdata.nasa.gov/" target="_blank" rel="noopener noreferrer">Ver escala satelital en NASA Worldview</a></p>
-                <label class="geo-tiempo-opacidad" for="geo-lluvia-opacidad">Opacidad de la capa <input type="range" id="geo-lluvia-opacidad" min="10" max="80" value="42"></label>
             </div>
         </section>
 
         <button class="geo-panel-fondo" id="geo-panel-fondo" type="button" aria-label="Cerrar explorador" tabindex="-1" hidden></button>
-        <aside class="panel geo-panel" id="geo-panel-lectura" aria-label="Capas y lectura territorial">
+        <aside class="panel geo-panel" id="geo-panel-lectura" aria-labelledby="geo-panel-reporte-titulo">
             <div class="atlas-panel-cabecera">
-                <div><h2>Explorar el territorio</h2></div>
+                <div><h2 id="geo-panel-reporte-titulo">Actualidad</h2></div>
                 <div class="geo-panel-acciones">
-                    <button type="button" class="btn-sec" data-abrir-dialogo="guia-visor">Cómo usar</button>
-                    <button type="button" class="btn-sec" id="geo-cerrar-panel" aria-label="Ocultar explorador">×</button>
+                    <button type="button" class="btn-sec" id="geo-cerrar-panel" aria-label="Ocultar reportes">×</button>
                 </div>
             </div>
-            <section class="geo-localizar">
-                <label for="geo-buscar-ambito">Buscar región o provincia</label>
-                <input type="search" id="geo-buscar-ambito" placeholder="Ej. Piura o Sullana" autocomplete="off" aria-controls="geo-sugerencias">
-                <ul id="geo-sugerencias" class="geo-sugerencias" hidden></ul>
-            </section>
-            <details class="geo-detalle geo-capas" open>
-            <summary>Capas del mapa</summary>
-            <label for="geo-tema">Capa de análisis</label>
+            <label class="geo-region-reportes" for="geo-region">Región
+                <select id="geo-region">
+                    <option value="">Todo el Perú</option>
+                    @foreach($departamentosAtlas as $departamento)
+                        <option value="{{ $departamento->codigo }}">{{ $departamento->nombre }}</option>
+                    @endforeach
+                </select>
+            </label>
+            @include('geo.observatorio')
+            <details class="geo-detalle geo-capas">
+            <summary>Opciones del atlas</summary>
+            <label for="geo-tema">Dato territorial</label>
             <select id="geo-tema">
                 @foreach($temasAtlas as $tema)
                     <option value="{{ $tema->codigo }}" @selected($vistaAtlas === $tema->codigo)>
@@ -114,12 +151,12 @@
                 <option value="huella" @selected($vistaAtlas === 'huella')>Huella observada · Piura 2017</option>
             </select>
             <div class="geo-modulos">
-                <label class="geo-check"><input type="checkbox" id="geo-mostrar-capa" checked disabled> Mostrar capa de análisis</label>
+                <label class="geo-check"><input type="checkbox" id="geo-mostrar-capa" @checked(request()->filled('vista') || $seleccion || $grupo || $lugar) disabled> Superponer dato territorial</label>
                 <label class="geo-tiempo-opacidad" for="geo-tema-opacidad">Relleno de la capa <input type="range" id="geo-tema-opacidad" min="0" max="80" value="22" disabled></label>
                 <label class="geo-check"><input type="checkbox" id="geo-agua" checked disabled> Lagos y ríos</label>
-                <label class="geo-check"><input type="checkbox" id="geo-incidentes" checked disabled> Inundaciones documentadas y reportes</label>
+                <label class="geo-check"><input type="checkbox" id="geo-incidentes" disabled> Mostrar referencias anteriores de INDECI</label>
                 <label class="geo-check"><input type="checkbox" id="geo-curvas" disabled> Curvas de nivel · 200 m</label>
-                <label class="geo-check"><input type="checkbox" id="geo-lluvia-mapa" disabled> Animación de precipitación</label>
+                <label class="geo-check"><input type="checkbox" id="geo-lluvia-mapa" disabled> Mostrar mapa de lluvias</label>
                 <p id="geo-capas-estado" role="status"></p>
             </div>
             <div id="geo-atlas-detalle" class="atlas-detalle" @if($vistaAtlas === 'huella') hidden @endif>
@@ -131,17 +168,14 @@
                 <a id="geo-atlas-fuente" href="#" target="_blank" rel="noopener noreferrer" hidden>Consultar fuente</a>
             </div>
             </details>
-            <section class="geo-detalle geo-navegacion" aria-labelledby="geo-navegacion-titulo">
-                <h3 id="geo-navegacion-titulo">Ir a una ubicación</h3>
+            <details class="geo-detalle geo-navegacion">
+                <summary>Buscar ubicaciones y coordenadas</summary>
+                <div class="geo-localizar">
+                    <label for="geo-buscar-ambito">Buscar región o provincia</label>
+                    <input type="search" id="geo-buscar-ambito" placeholder="Ej. Piura o Sullana" autocomplete="off" aria-controls="geo-sugerencias">
+                    <ul id="geo-sugerencias" class="geo-sugerencias" hidden></ul>
+                </div>
                 <div class="geo-coords">
-                    <label for="geo-region">Región o departamento
-                        <select id="geo-region">
-                            <option value="">Todo el Perú</option>
-                            @foreach($departamentosAtlas as $departamento)
-                                <option value="{{ $departamento->codigo }}">{{ $departamento->nombre }}</option>
-                            @endforeach
-                        </select>
-                    </label>
                     <label for="geo-provincia">Provincia
                         <select id="geo-provincia" disabled><option value="">Elige un departamento</option></select>
                     </label>
@@ -159,7 +193,7 @@
                     </div>
                 </form>
                 <div class="geo-result" id="geo-resultado" role="status" aria-live="polite" hidden></div>
-            </section>
+            </details>
             <div class="geo-detalle">
                 <button type="button" class="btn-sec" id="geo-abrir-ficha" aria-haspopup="dialog">Abrir ficha y gráficos</button>
             </div>
@@ -167,8 +201,8 @@
                 <summary>Personas en el mapa</summary>
                 <label for="geo-persona">Equipo del proyecto</label>
                 <select id="geo-persona" disabled><option value="">Selecciona una persona</option></select>
-                <label class="geo-check atlas-profiles-switch"><input type="checkbox" id="geo-equipo-visible" checked> Mostrar equipo del proyecto</label>
-                <label class="geo-check atlas-profiles-switch"><input type="checkbox" id="geo-perfiles" checked> Mostrar perfiles que comparten su región</label>
+                <label class="geo-check atlas-profiles-switch"><input type="checkbox" id="geo-equipo-visible"> Mostrar equipo del proyecto</label>
+                <label class="geo-check atlas-profiles-switch"><input type="checkbox" id="geo-perfiles"> Mostrar perfiles que comparten su región</label>
                 <p id="geo-persona-estado" role="status">Los iconos del equipo señalan ciudades de referencia.</p>
             </details>
             <div class="atlas-archivos">
@@ -236,21 +270,24 @@
             <div><h2 id="geo-lluvia-dialogo-titulo">Datos de lluvia</h2><p id="geo-lluvia-dialogo-periodo"></p></div>
             <form method="dialog"><button class="btn-sec" type="submit">Cerrar</button></form>
         </header>
-        <label id="geo-lluvia-punto-etiqueta" for="geo-lluvia-punto" hidden>Punto de pronóstico
+        <label id="geo-pronostico-region-etiqueta" for="geo-pronostico-region" hidden>Región
+            <select id="geo-pronostico-region"></select>
+        </label>
+        <label id="geo-lluvia-punto-etiqueta" for="geo-lluvia-punto" hidden>Localidad de referencia
             <select id="geo-lluvia-punto"></select>
         </label>
+        <section id="geo-lluvia-tramos" aria-label="Precipitación prevista por tramo" hidden></section>
         <div id="geo-lluvia-grafico"></div>
         <footer id="geo-lluvia-fuentes"></footer>
     </dialog>
     <dialog id="guia-visor" class="atlas-dialogo">
         <form method="dialog"><button class="btn-sec" aria-label="Cerrar guía">Cerrar</button></form>
-        <h2>Cómo explorar el visor</h2>
+        <h2>Cómo usar el visor de lluvias</h2>
         <ol>
-            <li><strong>Elige una capa.</strong> Consulta el escenario distrital de CENEPRED, la precipitación histórica o las huellas de Piura.</li>
-            <li><strong>Encuentra un lugar.</strong> Escribe una región o provincia, ingresa coordenadas o usa «Mi ubicación».</li>
-            <li><strong>Compara datos.</strong> Pasa el cursor para leer la capa activa. Haz clic o toca para fijar el punto y elige qué consultar en la ficha.</li>
-            <li><strong>Explora la lluvia.</strong> Activa la animación y mueve el control de hora, o revisa el pronóstico y los años completos en la ficha.</li>
-            <li><strong>Guarda un lugar.</strong> Selecciona un punto y abre «Guardar punto». Los avatares regionales indican zonas aproximadas elegidas por cada cuenta.</li>
+            <li><strong>Consulta Actualidad.</strong> Elige una región y filtra los reportes por fecha, vías afectadas o desbordes.</li>
+            <li><strong>Abre una ficha.</strong> Revisa el ámbito, la hora del reporte, las cifras publicadas y sus fuentes.</li>
+            <li><strong>Observa el tiempo.</strong> Abre «Mapa de lluvias» para recorrer las imágenes satelitales o «Pronóstico 24 h» para consultar una localidad.</li>
+            <li><strong>Revisa el histórico.</strong> Elige un episodio y consulta sus mapas, informes y mediciones disponibles.</li>
         </ol>
     </dialog>
     </div>

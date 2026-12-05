@@ -1,0 +1,109 @@
+const notaPiura = {
+    nombre: 'La República · 4 dic 2026',
+    url: 'https://larepublica.pe/sociedad/2026/12/04/fuertes-lluvias-inundan-calles-de-piura-y-provocan-desborde-del-rio-chipillico-vecinos-intentan-proteger-sus-viviendas-399836',
+};
+
+export const reportesDocumentados = [
+    {
+        id: 'aniegos-piura-diciembre', fecha: '2026-12-04', corte: '2026-12-04T19:39:00-05:00',
+        region: 'Piura', lugar: 'Piura, Castilla y Veintiséis de Octubre', distritos: ['200101', '200104', '200115'],
+        titulo: 'Calles anegadas en Piura y Castilla', tipo: 'via', origen: 'Prensa',
+        resumen: 'La lluvia de la tarde afectó calles del centro de Piura, Castilla y Veintiséis de Octubre. Se reportó acumulación de agua en Alfonso Ugarte y El Chilcal.',
+        vias: [{ nombre: 'Centro de Piura, Castilla y Veintiséis de Octubre', estado: 'Anegamientos reportados', detalle: 'La cobertura consultada identifica sectores. El estado de cada calle requiere confirmación local.' }],
+        fuentes: [notaPiura, { nombre: 'RPP Noticias · video de Veintiséis de Octubre', url: 'https://www.youtube.com/watch?v=De55aoGocVA' }],
+    },
+    {
+        id: 'rio-chipillico', fecha: '2026-12-04', corte: '2026-12-04T17:33:00-05:00',
+        region: 'Piura', lugar: 'Centro poblado Chipillico, Las Lomas', distritos: ['200111'],
+        titulo: 'Desborde del río Chipillico', tipo: 'desborde', origen: 'Prensa',
+        resumen: 'RPP reportó que la crecida del Chipillico afectó un puente del centro poblado. La información consultada documenta afectación del puente.',
+        cauce: 'Río Chipillico',
+        vias: [{ nombre: 'Puente del centro poblado Chipillico', estado: 'Puente afectado', detalle: 'Pase vehicular por confirmar con la autoridad local.' }],
+        fuentes: [{ nombre: 'RPP Noticias · reporte y video en Las Lomas', url: 'https://rpp.pe/peru/actualidad/rio-chipillico-en-piura-se-desborda-y-lluvias-intensas-avanzan-en-la-costa-norte-noticia-1721334' }, notaPiura],
+    },
+    {
+        id: 'vichayito-276852', fecha: '2026-12-03', corte: '2026-12-04T00:55:00-05:00',
+        region: 'Piura', lugar: 'Vichayito, distrito de Los Órganos', distritos: ['200705'],
+        titulo: 'Ruta PI-500 interrumpida a la altura de La Hamaca', tipo: 'cierre', origen: 'COEN–INDECI',
+        resumen: 'El agua de la quebrada dañó la plataforma vial y una tubería matriz en Vichayito. El parte preliminar registró daños en viviendas y vías.',
+        vias: [
+            { nombre: 'PI-500 · sector La Hamaca, acceso a Vichayito', estado: 'Sin pase vehicular al corte', detalle: 'Tramo Máncora–Las Pocitas–Vichayito–Los Órganos. COEN reportó el colapso parcial de la plataforma.' },
+            { nombre: 'Acceso alterno a Vichayito', estado: 'Sin pase vehicular al corte', detalle: 'La quebrada descargaba agua hacia el mar sobre la vía.' },
+        ],
+        fuentes: [{ nombre: 'COEN–INDECI · parte preliminar 1214 / SINPAD 276852', url: 'https://portal.indeci.gob.pe/wp-content/uploads/2026/12/REPORTE-PRELIMINAR-N.%C2%BA-1214-3DIC2026-LLUVIAS-INTENSAS-EN-EL-DISTRITO-DE-LOS-%C3%93RGANOS-PIURA.pdf#page=2' }],
+    },
+    {
+        id: 'polvora-276427', fecha: '2026-11-30', corte: '2026-12-04T12:34:00-05:00',
+        region: 'San Martín', lugar: 'Pólvora, provincia de Tocache', distritos: ['221003'],
+        titulo: 'Desborde del río Pacota en Pólvora', tipo: 'desborde', origen: 'COEN–INDECI',
+        resumen: 'El desborde del río Pacota dañó viviendas del centro poblado de Pólvora, en la provincia de Tocache.',
+        cauce: 'Río Pacota',
+        cifras: [[200, 'Personas afectadas'], [30, 'Viviendas afectadas']],
+        fuentes: [{ nombre: 'COEN–INDECI · reporte 16917 / SINPAD 276427', url: 'https://portal.indeci.gob.pe/wp-content/uploads/2026/11/REPORTE-COMPLEMENTARIO-N.%C2%BA-16917-4DIC2026-INUNDACI%C3%93N-POR-DESBORDE-DE-R%C3%8DO-EN-EL-DISTRITO-DE-P%C3%93LVORA-SAN-MART%C3%8DN-2.pdf' }],
+    },
+    {
+        id: 'inundacion-piura-noviembre', fecha: '2026-11-26', corte: '2026-12-01T16:40:00-05:00',
+        region: 'Piura', lugar: 'Distrito de Piura', distritos: ['200101'],
+        titulo: 'Inundación del 26 de noviembre en Piura', tipo: 'cierre', origen: 'COEN–INDECI',
+        resumen: 'La saturación del suelo y la capacidad limitada de drenaje produjeron daños en viviendas, centros educativos, locales públicos e infraestructura vial.',
+        cifras: [[15, 'Centros educativos afectados']],
+        vias: [
+            { nombre: 'Sánchez Cerro, Loreto, Don Bosco y Cinco Esquinas', estado: 'Pase interrumpido en el parte del 1 dic', detalle: 'COEN publicó el reporte del Ministerio del Interior para esas vías.' },
+            { nombre: 'Plaza de Armas y alrededores, plaza Tres Culturas', estado: 'Acumulación de agua reportada' },
+        ],
+        fuentes: [{ nombre: 'COEN–INDECI · reporte 16763', url: 'https://portal.indeci.gob.pe/emergencias/reporte-preliminar-n-1181-27-11-2026-coen-indeci-0609-horas-inundacion-por-saturacion-de-suelo-para-drenaje-en-el-distrito-de-piura-piura/' },
+            { nombre: 'El País · seguimiento al asentamiento 4 de Octubre', url: 'https://elpais.com/america/2026-12-04/piura-la-ciudad-peruana-condenada-a-inundarse-con-cada-el-nino.html' }],
+    },
+    {
+        id: 'tambogrande-275834', fecha: '2026-11-22', corte: '2026-11-24T06:50:00-05:00',
+        region: 'Piura', lugar: 'Tambo Grande · A. H. Carlos Mariátegui', distritos: ['200114'],
+        titulo: 'Lluvias y daños en Tambo Grande', tipo: 'desborde', origen: 'COEN–INDECI',
+        resumen: 'El parte registró daños en viviendas y en una institución educativa. También documentó la activación de las quebradas San Francisco, Socarrón y Bonapira.',
+        cauce: 'Quebradas San Francisco, Socarrón y Bonapira',
+        cifras: [[50, 'Personas afectadas'], [10, 'Viviendas afectadas']],
+        fuentes: [{ nombre: 'COEN–INDECI · reporte 16366 / SINPAD 275834', url: 'https://portal.indeci.gob.pe/wp-content/uploads/2026/11/REPORTE-COMPLEMENTARIO-N.%C2%BA-16366-24NOV2026-LLUVIAS-INTENSAS-EN-EL-DISTRITO-DE-TAMBO-GRANDE-PIURA-4.pdf#page=2' }],
+    },
+    {
+        id: 'sapillica-quebradas', fecha: '2026-11-26', corte: '2026-12-03T23:45:00-05:00',
+        region: 'Piura', lugar: 'Sapillica, provincia de Ayabaca', distritos: ['200208'],
+        titulo: 'Activación de quebradas en Sapillica', tipo: 'desborde', origen: 'COEN–INDECI',
+        resumen: 'COEN registró daños en viviendas e infraestructura de transporte por la activación de las quebradas Coletas, Timbes Huabal y Huancan.',
+        cauce: 'Quebradas Coletas, Timbes Huabal y Huancan',
+        vias: [{ nombre: 'Sector Sapillica', estado: 'Infraestructura vial afectada' }],
+        fuentes: [{ nombre: 'COEN–INDECI · reporte complementario 16904', url: 'https://portal.indeci.gob.pe/emergencias/reporte-preliminar-n-1176-26-11-2026-coen-indeci-1825-horas-lluvias-intensas-en-el-distrito-de-sapillica-piura/' }],
+    },
+    {
+        id: 'rio-tumbes-el-prado', fecha: '2026-11-17', corte: '2026-11-18T16:30:00-05:00',
+        region: 'Tumbes', lugar: 'El Prado, distrito de Pampas de Hospital', distritos: ['240104'],
+        titulo: 'Desborde del río Tumbes en El Prado', tipo: 'desborde', origen: 'COEN–INDECI',
+        resumen: 'El desborde provocó afectación de vías y terrenos agrícolas en El Prado.',
+        cauce: 'Río Tumbes',
+        vias: [{ nombre: 'Sector El Prado', estado: 'Infraestructura vial afectada' }],
+        fuentes: [{ nombre: 'COEN–INDECI · reporte complementario 16100', url: 'https://portal.indeci.gob.pe/emergencias/reporte-complementario-n-16084-18-11-2026-coen-indeci-1058-horas-reporte-n-1-inundacion-por-desborde-de-rio-en-el-distrito-de-pampas-de-hospital-tumbes/' }],
+    },
+];
+
+export const archivoLluvias = {
+    2017: {
+        titulo: 'El Niño Costero de 2017',
+        periodo: 'Marzo de 2017 · costa peruana',
+        resumen: 'La evidencia incluye lluvia acumulada de marzo y la extensión de la inundación observada en el Bajo Piura el 30 de marzo.',
+        fuentes: [
+            { nombre: 'Copernicus EMS · cartografía del Bajo Piura', url: 'https://mapping.emergency.copernicus.eu/activations/EMSR199/' },
+            { nombre: 'NASA Earth Observatory · imágenes de marzo de 2017', url: 'https://science.nasa.gov/earth/earth-observatory/flood-waters-inundate-coastal-peru-89931/' },
+        ],
+    },
+    1998: {
+        titulo: 'El Niño de 1997–1998',
+        periodo: 'Fin de 1997 y verano de 1998',
+        resumen: 'SENAMHI documentó el aumento de las lluvias desde diciembre en Piura y concentraciones de precipitación intensa en la costa norte durante el verano.',
+        fuentes: [{ nombre: 'SENAMHI · informe del ENOS 1997–1998 y mapas de estaciones', url: 'https://idesep.senamhi.gob.pe/portalidesep/files/tematica/evento-el-nino-la-nina/nino_97_98/EL_EVENTO_EL_NINO_OSCILACION_SUR_1997_1998.pdf#page=35' }],
+    },
+    1983: {
+        titulo: 'El Niño de 1982–1983',
+        periodo: 'Septiembre de 1982 a abril de 1983',
+        resumen: 'El atlas de SENAMHI caracteriza las lluvias extraordinarias de la costa norte y compara su distribución en las subcuencas de Piura con el episodio de 1997–1998.',
+        fuentes: [{ nombre: 'SENAMHI · caracterización climática de la cuenca del río Piura', url: 'https://www.senamhi.gob.pe/usr/cmn/pdf/PROCLIM_proclim_piura.pdf#page=58' },
+            { nombre: 'SENAMHI · comparación de los episodios de 1983 y 1998', url: 'https://idesep.senamhi.gob.pe/portalidesep/files/tematica/evento-el-nino-la-nina/nino_82_83/El_Fenomeno_EL_NINO.pdf#page=21' }],
+    },
+};

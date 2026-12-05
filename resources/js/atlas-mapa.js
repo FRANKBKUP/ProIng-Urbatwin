@@ -8,6 +8,7 @@ const vacio = { type: 'FeatureCollection', features: [] };
 export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarObjeto) {
     const el = id => document.getElementById('geo-' + id);
     const selector = el('tema');
+    const mostrarTema = el('mostrar-capa');
     const region = el('region');
     const provincia = el('provincia');
     const provincias = JSON.parse(document.getElementById('provincias-atlas').textContent);
@@ -23,14 +24,15 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
     let solicitud = null;
     let solicitudProvincia = null;
     let ambitoProvincia = null;
+    let moverAlCargarLimites = true;
     let claveAnterior = '';
     let zonaResaltada;
 
     mapa.addSource('atlas-limites', { type: 'geojson', data: vacio });
     mapa.addLayer({
         id: 'atlas-region-sensor', type: 'fill', source: 'atlas-limites',
-        paint: { 'fill-color': '#45637b', 'fill-opacity': 0.001 },
-    }, 'cobertura-borde');
+        paint: { 'fill-color': '#e7efe7', 'fill-opacity': .85 },
+    }, 'urbano');
     mapa.addLayer({
         id: 'atlas-region-borde', type: 'line', source: 'atlas-limites',
         paint: { 'line-color': '#173c58', 'line-width': 0.85, 'line-opacity': 0.64 },
@@ -47,15 +49,17 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
     pedir(visor.dataset.limites).then(datos => {
         limites = datos.features;
         mapa.getSource('atlas-limites').setData(datos);
-        if (region.value && !provincia.value) encuadrar();
+        if (region.value && !provincia.value) encuadrar(moverAlCargarLimites);
     }).catch(() => {
         if (region.value) avisar('No se pudieron cargar los límites departamentales.');
     });
 
     selector.addEventListener('change', () => actualizar());
-    region.addEventListener('change', () => {
+    mostrarTema.addEventListener('change', () => actualizar());
+    region.addEventListener('change', evento => {
         cargarProvincias();
-        encuadrar();
+        moverAlCargarLimites = evento.detail?.encuadrar !== false;
+        encuadrar(moverAlCargarLimites);
         cargarPerfiles();
     });
     provincia.addEventListener('change', elegirProvincia);
@@ -107,17 +111,17 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
         emergente.remove();
         resaltarZona();
         claveAnterior = '';
-        abierto = temas[selector.value] ?? null;
+        const tema = temas[selector.value] ?? null;
+        abierto = mostrarTema.checked ? tema : null;
         if (mapa.getLayer('atlas-tema-renglones')) mapa.removeLayer('atlas-tema-renglones');
         if (mapa.getLayer('atlas-tema-color')) mapa.removeLayer('atlas-tema-color');
         if (mapa.getSource('atlas-tema')) mapa.removeSource('atlas-tema');
-        for (const id of ['atlas-region-sensor', 'atlas-region-borde']) {
-            mapa.setLayoutProperty(id, 'visibility', abierto ? 'visible' : 'none');
-        }
+        mapa.setPaintProperty('atlas-region-borde', 'line-opacity', abierto ? .64 : .34);
         el('atlas-detalle').hidden = !abierto;
         leyenda.replaceChildren();
-        alCambiar(abierto ? 'atlas' : 'huella', inicial);
+        alCambiar(tema ? 'atlas' : 'huella', inicial);
         if (!abierto) {
+            if (inicial && tema) encuadrar();
             cargarPerfiles();
             return;
         }
@@ -131,6 +135,7 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
             leyenda.append(ficha);
         }
         colores.push('#829eae');
+        const amortiguacion = visor.classList.contains('geo-lluvia-activa') ? .46 : 1;
         mapa.addSource('atlas-tema', {
             type: 'vector', tiles: [visor.dataset.teselas + '/' + abierto.codigo + '/{z}/{x}/{y}.pbf'],
             bounds: [-82, -19, -68, 0], minzoom: 3, maxzoom: 11, promoteId: 'id',
@@ -138,13 +143,12 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
         mapa.addLayer({
             id: 'atlas-tema-color', type: 'fill', source: 'atlas-tema', 'source-layer': 'zonas',
             layout: { visibility: el('mostrar-capa').checked ? 'visible' : 'none' },
-            paint: { 'fill-color': colores, 'fill-opacity': Number(el('tema-opacidad').value) / 100 *
-                    (visor.classList.contains('geo-lluvia-activa') ? .46 : 1) },
+            paint: { 'fill-color': colores, 'fill-opacity': Number(el('tema-opacidad').value) * amortiguacion / 100 },
         }, 'atlas-region-borde');
         mapa.addLayer({
             id: 'atlas-tema-renglones', type: 'line', source: 'atlas-tema', 'source-layer': 'zonas',
             layout: { visibility: el('mostrar-capa').checked ? 'visible' : 'none' },
-            paint: { 'line-color': colores, 'line-opacity': .82,
+            paint: { 'line-color': colores, 'line-opacity': .82 * amortiguacion ** 2,
                 'line-width': ['case', ['boolean', ['feature-state', 'resaltada'], false], 3.2, abierto.tipo === 'riesgo' ? 1.25 : .65] },
         }, 'atlas-region-borde');
         el('atlas-periodo').textContent = abierto.periodo;
@@ -249,10 +253,17 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
         }
     }
 
-    function encuadrar() {
+    function encuadrar(mover = true) {
+        const contenedor = mapa.getContainer();
+        const tiempo = el('tiempo');
+        const ancho = contenedor.clientWidth;
+        const alto = contenedor.clientHeight;
+        const padding = tiempo.hidden ? 48 : matchMedia('(max-width: 520px)').matches
+            ? { top: 48, right: 24, bottom: Math.min(alto * .55, tiempo.offsetHeight + 30), left: 24 }
+            : { top: 48, right: Math.min(ancho * .46, tiempo.offsetWidth + 30), bottom: 48, left: 36 };
         if (ambitoProvincia) {
             resaltar(ambitoProvincia.geometria);
-            mapa.fitBounds(ambitoProvincia.limites, { padding: 48, duration: reducir.matches ? 0 : 450, maxZoom: 11 });
+            if (mover) mapa.fitBounds(ambitoProvincia.limites, { padding, duration: reducir.matches ? 0 : 450, maxZoom: 11 });
             avisar('Provincia de ' + ambitoProvincia.nombre + ' · límites de referencia');
             return;
         }
@@ -260,14 +271,14 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
         resaltar(distrito?.geometry);
         if (!distrito) {
             avisar(region.value ? 'Cargando límite departamental…' : '');
-            mapa.fitBounds(peru, { padding: 65, duration: 0, maxZoom: 7 });
+            if (mover) mapa.fitBounds(peru, { padding, duration: 0, maxZoom: 7 });
             return;
         }
         const zona = distrito.geometry;
         const bounds = new LngLatBounds();
         const puntos = zona.coordinates.flat(zona.type === 'MultiPolygon' ? 2 : 1);
         for (const punto of puntos) bounds.extend(punto);
-        mapa.fitBounds(bounds, { padding: 48, duration: reducir.matches ? 0 : 450, maxZoom: 11 });
+        if (mover) mapa.fitBounds(bounds, { padding, duration: reducir.matches ? 0 : 450, maxZoom: 11 });
         avisar(distrito.properties.nombre);
     }
 

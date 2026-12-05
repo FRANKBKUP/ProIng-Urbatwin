@@ -7,11 +7,21 @@
         <div>
             <p class="territorio-localidad">PERÚ / ATLAS TERRITORIAL</p>
             <h1>Panel territorial</h1>
-            <p>Explora el riesgo distrital, la lluvia de marzo de 2017 y la distribución geográfica de las inundaciones en Piura.</p>
+            <p>Consulta reportes recientes de lluvias, vías afectadas y desbordes. Explora los episodios históricos del Perú.</p>
             <a class="credito-imagen" href="https://science.nasa.gov/earth/earth-observatory/flood-waters-inundate-coastal-peru-89931/" target="_blank" rel="noopener noreferrer">NASA Earth Observatory · 23 mar 2017</a>
         </div>
-        <a class="btn" href="{{ route('geo.portal') }}"><x-icono n="mapa"/> Abrir visor</a>
+        <a class="btn" href="{{ route('geo.portal') }}"><x-icono n="mapa"/> Ver actualidad</a>
     </header>
+
+    <section class="panel territorio-panel">
+        <div class="territorio-panel-titulo">
+            <div>
+                <h2>Mapa de lluvias del Perú</h2>
+                <p>Explora la lluvia satelital, el agua detectada en superficie y el pronóstico por horas en cada región.</p>
+            </div>
+            <a class="btn" href="{{ route('geo.portal', ['lluvia' => 'peru']) }}"><x-icono n="mapa"/> Ver mapa de lluvias</a>
+        </div>
+    </section>
 
     <section class="panel territorio-panel">
         <div class="territorio-panel-titulo">

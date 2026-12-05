@@ -58,6 +58,8 @@ class AtlasTerritorialTest extends TestCaseConBD
         $this->actingAs($this->usuario('Consulta'));
 
         $this->get('/visor')->assertOk()->assertSee('Riesgo distrital')->assertSee('Cómo usar');
+        $this->getJson('/api/geo/atlas/distritos/200101')->assertOk()
+            ->assertJsonPath('nombre', 'Distrito piloto')->assertJsonPath('geometria.type', 'MultiPolygon');
         $this->get('/panel')->assertOk()->assertViewHas('resumenAtlas', fn (array $temas) => $temas['riesgo-validacion']['total'] === 1);
         $tesela = $this->get('/api/geo/atlas/riesgo-validacion/5/8/16.pbf')
             ->assertOk()->assertHeader('Content-Type', 'application/vnd.mapbox-vector-tile');
@@ -78,6 +80,7 @@ class AtlasTerritorialTest extends TestCaseConBD
         $this->actingAs($this->admin())->patch('/catalogo/gestion/tema/riesgo-validacion', ['accion' => 'retirar'])
             ->assertSessionHasNoErrors();
         $this->get('/visor')->assertOk()->assertDontSee('Riesgo distrital');
+        $this->getJson('/api/geo/atlas/distritos/200101')->assertNotFound();
         $this->postJson($ficha, ['longitud' => -80.4, 'latitud' => -5.4])->assertOk()->assertJsonCount(0, 'capas');
         $this->get('/api/geo/atlas/riesgo-validacion/5/8/16.pbf')->assertNotFound();
         $this->postJson($consulta, ['longitud' => -80.4, 'latitud' => -5.4])->assertNotFound();
