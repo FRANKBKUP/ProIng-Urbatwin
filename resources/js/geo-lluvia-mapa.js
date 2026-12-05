@@ -85,6 +85,7 @@ export function iniciarLluviaMapa(visor, pedir) {
                 'circle-stroke-color': '#fff',
             },
         }, 'puntos-lugares');
+        el('ayuda-lluvia').textContent = 'Satélite y agua superficial';
         abrir.disabled = casilla.disabled = false;
         mapa.on('error', ({ sourceId }) => {
             if (sourceId === capaRaster && urlSatelital) {

@@ -8,8 +8,9 @@
             <h1>Visor de lluvias</h1>
             <p>Precipitación e impactos en Perú</p>
         </div>
-        <button class="btn-sec geo-guia" type="button" data-abrir-dialogo="guia-visor" aria-label="Cómo usar el visor" title="Cómo usar el visor">
+        <button class="btn-sec geo-guia" type="button" data-abrir-dialogo="guia-visor" aria-haspopup="dialog">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.2 2.2 0 0 1 4.4.3c0 1.6-2.2 2-2.2 3.5M12 16h.01"/></svg>
+            <span>Cómo usar</span>
         </button>
     </div>
 @endsection
@@ -28,36 +29,38 @@
         data-perfiles="{{ route('geo.perfil.mapa') }}" data-pronostico="{{ url('/api/geo/pronostico') }}"
         data-lugares="{{ route('geo.lugares.mapa') }}" data-guardar="{{ route('geo.lugares.guardar') }}"
         data-lugar="{{ $lugar }}" data-grupo="{{ $grupo }}" data-satelite="{{ config('territorio.satelite_academico') ? '1' : '0' }}">
-        <nav class="geo-rutas" aria-label="Navegación del visor">
-            <div class="geo-rutas-periodo" role="group" aria-label="Período del visor">
-                <button class="btn-sec" type="button" data-observatorio="actualidad" aria-pressed="true" aria-controls="geo-observatorio">Actualidad</button>
-                <button class="btn-sec" type="button" data-observatorio="historico" aria-pressed="false" aria-controls="geo-observatorio">Histórico</button>
-            </div>
-            <div class="geo-rutas-acciones">
-                <button class="btn-sec geo-accion-lluvia" id="geo-lluvia-abrir" type="button" aria-controls="geo-tiempo" aria-expanded="false" disabled>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15a4 4 0 1 1 1-7 6 6 0 0 1 11 2 3 3 0 1 1 1 5M8 18l-1 2m5-2-1 2m5-2-1 2"/></svg>
-                    <span>Mapa de lluvias</span>
-                </button>
-                <button class="btn-sec" type="button" id="geo-pronostico-abrir" aria-haspopup="dialog" disabled>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 4 1 5-6M16 6h4v4"/></svg>
-                    <span>Pronóstico 24 h</span>
-                </button>
-            </div>
+        <nav class="geo-rutas" aria-label="Acciones principales del visor">
+            <button class="btn-sec" type="button" data-observatorio="actualidad" aria-pressed="true" aria-controls="geo-panel-lectura" aria-labelledby="geo-accion-actualidad" aria-describedby="geo-ayuda-actualidad">
+                <span class="geo-ruta-icono"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/></svg></span>
+                <span><strong id="geo-accion-actualidad">Ver reportes recientes</strong><small id="geo-ayuda-actualidad">Filtra por región y fecha</small></span>
+            </button>
+            <button class="btn-sec" type="button" data-observatorio="historico" aria-pressed="false" aria-controls="geo-panel-lectura" aria-labelledby="geo-accion-historico" aria-describedby="geo-ayuda-historico">
+                <span class="geo-ruta-icono"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="15" rx="2"/><path d="M8 3v5m8-5v5M4 11h16m-12 4h4m-4 3h6"/></svg></span>
+                <span><strong id="geo-accion-historico">Explorar el histórico</strong><small id="geo-ayuda-historico">Episodios de El Niño</small></span>
+            </button>
+            <button class="btn-sec" id="geo-lluvia-abrir" type="button" aria-controls="geo-tiempo" aria-expanded="false" aria-labelledby="geo-accion-lluvia" aria-describedby="geo-ayuda-lluvia" disabled>
+                <span class="geo-ruta-icono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15a4 4 0 1 1 1-7 6 6 0 0 1 11 2 3 3 0 1 1 1 5M8 18l-1 2m5-2-1 2m5-2-1 2"/></svg></span>
+                <span><strong id="geo-accion-lluvia">Ver mapa de lluvias</strong><small id="geo-ayuda-lluvia">Cargando mapa…</small></span>
+            </button>
+            <button class="btn-sec" type="button" id="geo-pronostico-abrir" aria-haspopup="dialog" aria-labelledby="geo-accion-pronostico" aria-describedby="geo-ayuda-pronostico" disabled>
+                <span class="geo-ruta-icono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 4 1 5-6M16 6h4v4"/></svg></span>
+                <span><strong id="geo-accion-pronostico">Pronóstico 24 h</strong><small id="geo-ayuda-pronostico">Elige una localidad</small></span>
+            </button>
         </nav>
         <section class="geo-viewport" aria-label="Mapa interactivo">
             <div class="geo-map" id="mapa-geo"></div>
             <div class="geo-mapa-barra" aria-label="Herramientas principales">
                 <button class="btn geo-accion-panel" id="geo-ampliar" type="button" aria-controls="geo-panel-lectura" aria-expanded="true">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
-                    <span>Reportes</span>
+                    <span>Ocultar panel</span>
                 </button>
-                <button class="btn-sec" id="geo-pantalla" type="button" aria-pressed="false" aria-label="Pantalla completa">
+                <button class="btn-sec" id="geo-pantalla" type="button" aria-pressed="false">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
-                    <span>Pantalla completa</span>
+                    <span>Ampliar mapa</span>
                 </button>
             </div>
             <details class="geo-map-tools geo-ajustes">
-                <summary>Mapa base y medidas</summary>
+                <summary>Mapa base y herramientas</summary>
                 <div class="geo-ajustes-opciones">
                 <label class="sr-only" for="geo-base">Mapa base</label>
                 <select id="geo-base" disabled>
@@ -69,7 +72,7 @@
                 </select>
                 <button class="btn-sec" id="geo-terreno" type="button" aria-pressed="false" disabled>Terreno 3D</button>
                 <button class="btn-sec" id="geo-medir" type="button" aria-pressed="false" disabled>Medir</button>
-                <button class="btn-sec" id="geo-centrar" type="button" disabled>Encuadrar</button>
+                <button class="btn-sec" id="geo-centrar" type="button" disabled>Centrar mapa</button>
                 </div>
             </details>
             <p id="geo-mapa-estado" class="geo-mapa-estado" role="status">Cargando mapa…</p>
@@ -88,7 +91,7 @@
                         <p>Mapa de lluvias</p>
                         <h2 id="geo-tiempo-titulo">Precipitación satelital</h2>
                     </div>
-                    <button type="button" class="btn-sec" id="geo-cerrar-tiempo" aria-label="Cerrar mapa de lluvias">×</button>
+                    <button type="button" class="btn-sec" id="geo-cerrar-tiempo" aria-label="Cerrar mapa de lluvias">Cerrar</button>
                 </div>
                 <div class="geo-tiempo-cuerpo">
                     <div class="geo-tiempo-ubicacion">
@@ -103,23 +106,23 @@
                         <button type="button" class="btn-sec" id="geo-lluvia-ciudad">Ir a Piura ciudad</button>
                     </div>
                     <div class="geo-tiempo-modos" role="group" aria-label="Capas meteorológicas">
-                        <button type="button" class="btn-sec" data-lluvia-modo="satelite" aria-label="Lluvia satelital" aria-pressed="true">Lluvia<span> satelital</span></button>
-                        <button type="button" class="btn-sec" data-lluvia-modo="inundacion" aria-label="Agua superficial" aria-pressed="false">Agua<span> superficial</span></button>
-                        <button type="button" class="btn-sec" data-lluvia-modo="episodio" aria-label="Estaciones de Piura" aria-pressed="false">Estaciones<span> Piura</span></button>
+                        <button type="button" class="btn-sec" data-lluvia-modo="satelite" aria-label="Lluvia satelital" aria-pressed="true">Lluvia satelital</button>
+                        <button type="button" class="btn-sec" data-lluvia-modo="inundacion" aria-label="Agua superficial" aria-pressed="false">Agua superficial</button>
+                        <button type="button" class="btn-sec" data-lluvia-modo="episodio" aria-label="Estaciones de Piura" aria-pressed="false">Estaciones de Piura</button>
                     </div>
                     <p id="geo-tiempo-estado" role="status"></p>
                     <p id="geo-tiempo-error-mapa" role="status" hidden>Parte de la imagen satelital quedó sin cargar.</p>
                     <button type="button" class="btn-sec" id="geo-intentar-tiempo" hidden>Volver a consultar</button>
-                    <ul class="geo-tiempo-escala" id="geo-tiempo-escala" aria-label="Leyenda de la capa de lluvia"></ul>
                     <div class="geo-tiempo-controles" id="geo-tiempo-controles" hidden>
                         <div class="geo-tiempo-fotogramas">
                             <button type="button" class="btn-sec" id="geo-reproducir">Reproducir</button>
-                            <button type="button" class="btn-sec" id="geo-hora-anterior" aria-label="Fotograma anterior">‹</button>
-                            <button type="button" class="btn-sec" id="geo-hora-siguiente" aria-label="Fotograma siguiente">›</button>
+                            <button type="button" class="btn-sec" id="geo-hora-anterior" aria-label="Fotograma anterior">Anterior</button>
+                            <button type="button" class="btn-sec" id="geo-hora-siguiente" aria-label="Fotograma siguiente">Siguiente</button>
                         </div>
                         <output id="geo-hora-actual" for="geo-hora"></output>
                         <input aria-label="Fecha u hora de la capa" aria-describedby="geo-hora-actual" id="geo-hora" type="range" min="0" max="0" value="0" step="1">
                     </div>
+                    <ul class="geo-tiempo-escala" id="geo-tiempo-escala" aria-label="Leyenda de la capa de lluvia"></ul>
                     <p class="geo-lluvia-unidad" id="geo-tiempo-unidad"></p>
                     <div class="geo-lluvia-acciones">
                         <button type="button" class="btn-sec" id="geo-lluvia-datos" aria-haspopup="dialog" hidden>Ver datos y gráfico</button>
@@ -136,9 +139,9 @@
         <button class="geo-panel-fondo" id="geo-panel-fondo" type="button" aria-label="Cerrar explorador" tabindex="-1" hidden></button>
         <aside class="panel geo-panel" id="geo-panel-lectura" aria-labelledby="geo-panel-reporte-titulo">
             <div class="atlas-panel-cabecera">
-                <h2 id="geo-panel-reporte-titulo">Actualidad</h2>
+                <h2 id="geo-panel-reporte-titulo" tabindex="-1">Actualidad</h2>
                 <div class="geo-panel-acciones">
-                    <button type="button" class="btn-sec" id="geo-cerrar-panel" aria-label="Ocultar reportes">×</button>
+                    <button type="button" class="btn-sec" id="geo-cerrar-panel">Cerrar panel</button>
                 </div>
             </div>
             <div class="geo-region-reportes">
@@ -151,7 +154,7 @@
                     </select>
                 </label>
                 @if($departamentosAtlas->contains(fn ($departamento) => $departamento->nombre === 'Piura'))
-                    <button class="btn-sec" id="geo-ir-piura" type="button" aria-label="Ver Piura">Piura</button>
+                    <button class="btn-sec" id="geo-ir-piura" type="button">Ver Piura</button>
                 @endif
             </div>
             @include('geo.observatorio')
@@ -296,14 +299,14 @@
         <div id="geo-lluvia-grafico"></div>
         <footer id="geo-lluvia-fuentes"></footer>
     </dialog>
-    <dialog id="guia-visor" class="atlas-dialogo">
+    <dialog id="guia-visor" class="atlas-dialogo" aria-labelledby="geo-guia-titulo">
         <form method="dialog"><button class="btn-sec" aria-label="Cerrar guía">Cerrar</button></form>
-        <h2>Cómo usar el visor de lluvias</h2>
+        <h2 id="geo-guia-titulo">Cómo usar el visor de lluvias</h2>
         <ol>
-            <li><strong>Consulta Actualidad.</strong> Elige una región y filtra los reportes por fecha, vías afectadas o desbordes.</li>
+            <li><strong>Abre «Ver reportes recientes».</strong> Elige una región y filtra los reportes por fecha, vías afectadas o desbordes.</li>
             <li><strong>Abre una ficha.</strong> Revisa el ámbito, la hora del reporte, las cifras publicadas y sus fuentes.</li>
-            <li><strong>Observa el tiempo.</strong> Abre «Mapa de lluvias» para recorrer las imágenes satelitales o «Pronóstico 24 h» para consultar una localidad.</li>
-            <li><strong>Revisa el histórico.</strong> Elige un episodio y consulta sus mapas, informes y mediciones disponibles.</li>
+            <li><strong>Observa el tiempo.</strong> Abre «Ver mapa de lluvias» para recorrer las imágenes satelitales o «Pronóstico 24 h» para consultar una localidad.</li>
+            <li><strong>Abre «Explorar el histórico».</strong> Elige un episodio y consulta sus mapas, informes y mediciones disponibles.</li>
         </ol>
     </dialog>
     </div>

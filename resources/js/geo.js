@@ -127,14 +127,19 @@ function iniciarVisor() {
         panel.inert = !visible;
         fondoPanel.hidden = !visible || !movil.matches;
         botonPanel.setAttribute('aria-expanded', String(visible));
-        if (moverFoco) (visible ? el('region') : botonPanel).focus();
+        botonPanel.querySelector('span').textContent = visible ? 'Ocultar panel' : 'Mostrar panel';
+        if (moverFoco) (visible ? el('panel-reporte-titulo') : botonPanel).focus();
     }
 
     actualizarPanel(panelVisible);
+    visor.classList.add('geo-panel-preparado');
     const observatorio = iniciarObservatorio(visor, pedir,
         () => { if (movil.matches) actualizarPanel(false, true); }, lluvia.detener);
     for (const boton of visor.querySelectorAll('[data-observatorio]')) {
-        boton.addEventListener('click', () => actualizarPanel(true, movil.matches));
+        boton.addEventListener('click', () => {
+            panel.scrollTop = 0;
+            actualizarPanel(true, true);
+        });
     }
     botonPanel.addEventListener('click', () => actualizarPanel(!panelVisible, true));
     fondoPanel.addEventListener('click', () => actualizarPanel(false, true));
@@ -148,9 +153,7 @@ function iniciarVisor() {
     function vistaCompleta() {
         const activa = document.fullscreenElement === visor || visor.classList.contains('geo-vista-completa');
         botonPantalla.setAttribute('aria-pressed', String(activa));
-        const texto = activa ? 'Salir de pantalla completa' : 'Pantalla completa';
-        botonPantalla.querySelector('span').textContent = texto;
-        botonPantalla.setAttribute('aria-label', texto);
+        botonPantalla.querySelector('span').textContent = activa ? 'Salir de vista amplia' : 'Ampliar mapa';
         mapa?.resize();
     }
     botonPantalla.addEventListener('click', async () => {
@@ -207,6 +210,12 @@ function iniciarVisor() {
                 maxZoom: 19,
                 renderWorldCopies: false,
                 attributionControl: false,
+                locale: {
+                    'NavigationControl.ZoomIn': 'Acercar mapa',
+                    'NavigationControl.ZoomOut': 'Alejar mapa',
+                    'NavigationControl.ResetBearing': 'Orientar al norte',
+                    'AttributionControl.ToggleAttribution': 'Ver fuentes del mapa',
+                },
                 style: estiloInicial(visor.dataset.satelite === '1'),
             });
             mapa.addControl(new NavigationControl(), 'top-right');
@@ -249,6 +258,7 @@ function iniciarVisor() {
             mapa.on('error', ({ error, sourceId }) => {
                 if (!mapaListo) {
                     aviso('El mapa no pudo iniciarse. Puedes consultar con las coordenadas.');
+                    el('ayuda-lluvia').textContent = 'Mapa no disponible';
                 } else if (sourceId === 'elevacion' || error?.url?.includes('mapterhorn.com')) {
                     if (mapa.getTerrain()) {
                         cambiarRelieve();
@@ -283,6 +293,7 @@ function iniciarVisor() {
 
     if (!mapa) {
         aviso('Mapa no disponible en este navegador. Puedes consultar por coordenadas.');
+        el('ayuda-lluvia').textContent = 'Mapa no disponible';
         el('instruccion').textContent = 'Escribe las coordenadas que deseas consultar.';
     }
 

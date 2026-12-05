@@ -11,7 +11,7 @@
                     <h3 id="geo-observatorio-titulo">Reportes recientes</h3>
                     <p id="geo-reportes-periodo" aria-live="polite"></p>
                 </div>
-                <button class="geo-restablecer" id="geo-reportes-restablecer" type="button" hidden>Quitar filtros</button>
+                <button class="geo-restablecer" id="geo-reportes-restablecer" type="button" hidden>Limpiar filtros</button>
             </header>
             <div class="geo-filtros-reportes">
                 <label for="geo-reportes-fecha">Fecha
