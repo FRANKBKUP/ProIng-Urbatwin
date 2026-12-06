@@ -114,7 +114,7 @@ class UrbanTwinPostgisTest extends TestCaseConBD
         $v1 = $this->importar($peligro, 'talara-peligro-solapado')->assertCreated()->json('version_id');
         $vVias = $this->importar($vias, 'talara-via-cruce')->assertCreated()->json('version_id');
         $analista = $this->usuario('Analista');
-        $this->actingAs($analista)->get('/analisis/reportes')->assertOk()->assertSee('Ejecutar análisis');
+        $this->actingAs($analista)->get('/analisis/reportes')->assertOk()->assertSee('Generar reporte');
         $parametros = ['peligro_id' => $v1, 'vias_id' => $vVias];
         $reporte = $this->postJson('/analisis/reportes', $parametros)->assertCreated()->json('id');
         $ejecucion = DB::table('analisis.reportes')->where('id', $reporte)->value('ejecucion_id');

@@ -2,6 +2,7 @@
 
 namespace App\Services\Territorio;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\Http;
 class PronosticoRegional
 {
     private const PRONOSTICO = 'https://api.open-meteo.com/v1/forecast';
+
+    private const RESPALDO = 'https://api.open-meteo.com/v1/gfs';
 
     private const ARCHIVO = 'https://archive-api.open-meteo.com/v1/archive';
 
@@ -27,6 +30,90 @@ class PronosticoRegional
     public function pronostico(string $codigo): array
     {
         return $this->diario($codigo, 7);
+    }
+
+    /**
+     * @param  array{latitude: float, longitude: float}|null  $coordenadas
+     */
+    public function horario(string $departamento, ?array $coordenadas, ?string $provincia): array
+    {
+        if ($coordenadas !== null) {
+            $lugar = 'Punto seleccionado';
+            $punto = array_map(fn (float $valor): float => round($valor, 2), $coordenadas);
+        } elseif ($departamento === 'PE-PIU' && $provincia === null) {
+            $lugar = 'Piura ciudad';
+            $punto = ['latitude' => -5.19, 'longitude' => -80.63];
+        } else {
+            $referencia = $this->referencia($provincia ?? $departamento, $provincia !== null ? $departamento : null);
+            $lugar = $referencia->nombre;
+            $punto = $this->coordenadas($referencia);
+        }
+        $clave = 'lluvia:horaria:v1:'.$punto['latitude'].':'.$punto['longitude'];
+        $horario = $this->conCache($clave, 'pasos', 15, function () use ($punto): array {
+            $corte = CarbonImmutable::now(self::ZONA_HORARIA)->startOfHour();
+            $parametros = $punto + ['hourly' => 'precipitation,weather_code', 'past_hours' => 72, 'forecast_hours' => 25];
+            $horario = $this->normalizarHoras($this->pedir(self::PRONOSTICO, $parametros, 5), $corte);
+            $fuente = 'Open-Meteo';
+            if ($horario['horasPrevistas'] < 24) {
+                $alternativa = $this->normalizarHoras($this->pedir(self::RESPALDO, $parametros, 5), $corte);
+                if ($alternativa['horasPrevistas'] > $horario['horasPrevistas']) {
+                    $horario = $alternativa;
+                    $fuente = 'NOAA GFS · vía Open-Meteo';
+                }
+            }
+
+            return $horario + ['fuente' => $fuente, 'consultado_en' => now(self::ZONA_HORARIA)->toIso8601String()];
+        });
+
+        return $horario + ['lugar' => $lugar, 'punto' => $punto];
+    }
+
+    private function normalizarHoras(array $datos, CarbonImmutable $corte): array
+    {
+        $disponibles = [];
+        $horas = $datos['hourly'] ?? [];
+        foreach ($horas['time'] ?? [] as $indice => $fecha) {
+            if (! is_string($fecha)) {
+                continue;
+            }
+            $mm = $horas['precipitation'][$indice] ?? null;
+            $codigo = $horas['weather_code'][$indice] ?? null;
+            $disponibles[$fecha] = [
+                'mm' => is_numeric($mm) && $mm >= 0 ? (float) $mm : null,
+                'tormenta' => is_numeric($codigo) ? in_array((int) $codigo, [95, 96, 99], true) : null,
+            ];
+        }
+
+        $pasos = [];
+        $horasPrevistas = 0;
+        for ($adelanto = 1; $adelanto <= 24; $adelanto++) {
+            $fecha = $corte->addHours($adelanto)->format('Y-m-d\TH:i');
+            $hora = $disponibles[$fecha] ?? ['mm' => null, 'tormenta' => null];
+            $pasos[] = ['fecha' => $fecha] + $hora;
+            $horasPrevistas += (int) ($hora['mm'] !== null);
+        }
+
+        $acumulados = [];
+        foreach ([24, 72] as $ventana) {
+            $total = 0.0;
+            $completas = 0;
+            for ($atras = 0; $atras < $ventana; $atras++) {
+                $fecha = $corte->subHours($atras)->format('Y-m-d\TH:i');
+                $mm = $disponibles[$fecha]['mm'] ?? null;
+                if ($mm !== null) {
+                    $total += $mm;
+                    $completas++;
+                }
+            }
+            $acumulados[] = [
+                'horas' => $ventana, 'completas' => $completas,
+                'mm' => $completas === $ventana ? round($total, 1) : null,
+                'desde' => $corte->subHours($ventana)->toIso8601String(), 'hasta' => $corte->toIso8601String(),
+            ];
+        }
+
+        return ['disponible' => $horasPrevistas > 0, 'horasPrevistas' => $horasPrevistas,
+            'pasos' => $pasos, 'acumulados' => $acumulados];
     }
 
     public function historico(string $codigo): array
@@ -134,10 +221,12 @@ class PronosticoRegional
         });
     }
 
-    private function referencia(string $codigo): object
+    private function referencia(string $codigo, ?string $departamento = null): object
     {
         $tabla = str_starts_with($codigo, 'PE-') ? 'geo.departamentos' : 'geo.provincias';
-        $lugar = $this->puntos($tabla)->where('codigo', $codigo)->first();
+        $lugar = $this->puntos($tabla)->where('codigo', $codigo)
+            ->when($departamento !== null, fn (Builder $consulta) => $consulta->where('departamento', $departamento))
+            ->first();
         abort_if($lugar === null, 404);
 
         return $lugar;
@@ -191,9 +280,9 @@ class PronosticoRegional
         return $resultado;
     }
 
-    private function pedir(string $url, array $parametros): array
+    private function pedir(string $url, array $parametros, int $segundos = 9): array
     {
-        $http = Http::acceptJson()->connectTimeout(3)->timeout(9);
+        $http = Http::acceptJson()->connectTimeout(3)->timeout($segundos);
         $autoridades = config('territorio.pronostico_ca');
         if (is_string($autoridades) && is_readable($autoridades)) {
             $http->withOptions(['verify' => $autoridades]);

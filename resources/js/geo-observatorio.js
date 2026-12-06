@@ -10,7 +10,7 @@ const numero = new Intl.NumberFormat('es-PE');
 const vacio = { type: 'FeatureCollection', features: [] };
 const fuente = 'observatorio-ambito';
 
-const normalizar = texto => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+const normalizar = (texto = '') => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 const dia = fecha => fechaCorta.format(new Date(fecha + 'T12:00:00-05:00'));
 
 function nodo(tipo, texto, clase) {
@@ -54,6 +54,12 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
     const distritos = new Map();
     const reducir = matchMedia('(prefers-reduced-motion: reduce)');
     let recientes = [];
+    const reportesTerritoriales = new Map();
+    const solicitudesTerritoriales = new Map();
+    let seleccionTerritorial = {};
+    let estadoTerritorial = '';
+    let relojTerritorio;
+    const conocidos = new Set(reportesDocumentados.flatMap(item => item.fuentes.map(fuente => fuente.url)));
     let cantidad = 8;
     let modo = 'actualidad';
     let seleccionada = null;
@@ -228,10 +234,13 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
     }
 
     function dibujar() {
-        const alcance = normalizar(region.value ? region.selectedOptions[0].text : '');
-        const todos = [...reportesDocumentados, ...recientes].sort((a, b) => b.fecha.localeCompare(a.fecha)
-            || Number(Boolean(b.resumen)) - Number(Boolean(a.resumen)) || b.corte.localeCompare(a.corte));
-        const zona = todos.filter(item => (!alcance || normalizar(item.region) === alcance) && coincideTipo(item));
+        const { regionNombre, provinciaNombre, distritoNombre, distrito } = seleccionTerritorial;
+        const alcance = normalizar(regionNombre || (region.value ? region.selectedOptions[0].text : ''));
+        const nombre = distritoNombre || provinciaNombre;
+        el('observatorio-titulo').textContent = nombre ? 'Reportes de ' + nombre : 'Reportes recientes';
+        const todos = combinarReportes();
+        const zona = todos.filter(item => (!alcance || normalizar(item.region) === alcance) && coincideTipo(item)
+            && (distrito ? item.distritos?.includes(distrito) : !provinciaNombre || normalizar(item.provincia || '') === normalizar(provinciaNombre)));
         const fechas = [...new Set(zona.map(item => item.fecha))];
         const fechaElegida = filtroFecha.value;
         filtroFecha.replaceChildren(new Option('Todas las fechas', ''), ...fechas.map(fecha => new Option(dia(fecha) + ' ' + fecha.slice(0, 4), fecha)));
@@ -250,7 +259,7 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
         const cruzaAnio = primeraFecha?.slice(0, 4) !== anioPeriodo;
         el('reportes-periodo').textContent = periodo && !cruzaAnio
             ? total + ' · ' + periodo + ' ' + anioPeriodo : total;
-        restablecer.hidden = !region.value && !filtroFecha.value && !filtroTipo.value;
+        restablecer.hidden = !nombre && !region.value && !filtroFecha.value && !filtroTipo.value;
         piura?.setAttribute('aria-pressed', String(alcance === 'piura'));
         lista.replaceChildren(...resultados.slice(0, cantidad).map(item => {
             const fila = nodo('li');
@@ -270,7 +279,94 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
             return fila;
         }));
         mas.hidden = resultados.length <= cantidad;
-        el('reportes-vacio').hidden = resultados.length > 0;
+        const vacioReportes = el('reportes-vacio');
+        vacioReportes.hidden = resultados.length > 0;
+        const mensaje = vacioReportes.querySelector('strong');
+        const ayuda = vacioReportes.querySelector('p');
+        if (estadoTerritorial === 'consultando') {
+            mensaje.textContent = 'Buscando reportes de ' + (nombre || regionNombre) + '…';
+            ayuda.textContent = 'Consultando el archivo de COEN–INDECI.';
+        } else if (estadoTerritorial === 'indisponible') {
+            mensaje.textContent = 'COEN no pudo responder';
+            ayuda.textContent = 'Puedes consultar el portal oficial desde Fuentes de consulta.';
+        } else {
+            mensaje.textContent = nombre && !filtroFecha.value && !filtroTipo.value
+                ? 'Sin reportes para ' + nombre : 'Sin reportes para esta búsqueda';
+            ayuda.textContent = nombre ? 'Prueba otro filtro o consulta los reportes del departamento.'
+                : 'Prueba otra región, fecha o tipo de reporte.';
+        }
+    }
+
+    function convertirPartes(reportes) {
+        return reportes.filter(item => !conocidos.has(item.url)).map(item => ({
+            ...item, id: item.url, fecha: item.corte.slice(0, 10), lugar: item.lugar || item.region || 'Perú',
+            origen: 'COEN–INDECI', soloParte: true,
+            fuentes: [{ nombre: 'COEN–INDECI · consultar el parte', url: item.url }],
+        }));
+    }
+
+    function combinarReportes(incluirDocumentados = true) {
+        const archivos = [...reportesTerritoriales.values()].flatMap(datos => datos.partes);
+        const enriquecidos = new Map([...recientes, ...archivos].map(item => [item.id, item]));
+        const datos = incluirDocumentados ? [...reportesDocumentados, ...enriquecidos.values()] : [...enriquecidos.values()];
+        return datos.sort((a, b) => b.fecha.localeCompare(a.fecha)
+            || Number(Boolean(b.resumen)) - Number(Boolean(a.resumen)) || b.corte.localeCompare(a.corte));
+    }
+
+    function publicarPartes() {
+        visor.dispatchEvent(new CustomEvent('observatorio:partes', { detail: combinarReportes(false) }));
+        dibujar();
+    }
+
+    function anunciarTerritorio(estado, nombre) {
+        visor.dispatchEvent(new CustomEvent('observatorio:cobertura', { detail: { nombre, estado } }));
+    }
+
+    function buscarArchivo(parametros) {
+        const url = new URL(visor.dataset.actualidad, window.location.origin);
+        for (const [clave, valor] of Object.entries(parametros)) if (valor) url.searchParams.set(clave, valor);
+        const clave = url.toString();
+        const previo = reportesTerritoriales.get(clave);
+        if (previo && previo.hasta > Date.now()) return Promise.resolve(previo);
+        if (!solicitudesTerritoriales.has(clave)) {
+            const solicitud = pedir(clave).then(datos => {
+                const resultado = {
+                    estado: datos.disponible ? 'disponible' : datos.consultado_en ? 'guardado' : 'indisponible',
+                    partes: convertirPartes(datos.reportes),
+                    hasta: Date.now() + (datos.disponible ? 300_000 : 60_000),
+                };
+                if (reportesTerritoriales.size >= 30) reportesTerritoriales.delete(reportesTerritoriales.keys().next().value);
+                reportesTerritoriales.set(clave, resultado);
+                return resultado;
+            }).catch(() => ({ estado: previo ? 'guardado' : 'indisponible' }))
+                .finally(() => solicitudesTerritoriales.delete(clave));
+            solicitudesTerritoriales.set(clave, solicitud);
+        }
+        return solicitudesTerritoriales.get(clave);
+    }
+
+    function seleccionarTerritorio(seleccion) {
+        seleccionTerritorial = seleccion;
+        clearTimeout(relojTerritorio);
+        const { regionCodigo, provinciaCodigo, distrito, regionNombre, provinciaNombre, distritoNombre } = seleccion;
+        const nombre = distritoNombre || provinciaNombre || regionNombre;
+        const consultable = Boolean(nombre && (regionCodigo || provinciaCodigo || distrito));
+        estadoTerritorial = consultable ? 'consultando' : '';
+        dibujar();
+        if (!consultable) return;
+        anunciarTerritorio('consultando', nombre);
+        relojTerritorio = setTimeout(async () => {
+            const local = buscarArchivo({ region: regionCodigo, provincia: provinciaCodigo, distrito });
+            if (regionCodigo && (provinciaCodigo || distrito)) {
+                buscarArchivo({ region: regionCodigo }).then(() => publicarPartes());
+            }
+            const resultado = await local;
+            if (seleccionTerritorial === seleccion) {
+                estadoTerritorial = resultado.estado;
+                anunciarTerritorio(resultado.estado, nombre);
+            }
+            publicarPartes();
+        }, 240);
     }
 
     async function cargarCoen() {
@@ -278,12 +374,8 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
         consultandoCoen = true;
         try {
             const datos = await pedir(visor.dataset.actualidad);
-            const conocidos = new Set(reportesDocumentados.flatMap(item => item.fuentes.map(fuente => fuente.url)));
-            recientes = datos.reportes.filter(item => !conocidos.has(item.url)).map(item => ({
-                ...item, id: item.url, fecha: item.corte.slice(0, 10), lugar: item.region || 'Perú', origen: 'COEN–INDECI', soloParte: true,
-                fuentes: [{ nombre: 'COEN–INDECI · consultar el parte', url: item.url }],
-            }));
-            visor.dispatchEvent(new CustomEvent('observatorio:partes', { detail: recientes }));
+            recientes = convertirPartes(datos.reportes);
+            publicarPartes();
             conexion.dataset.estado = datos.disponible && !datos.desactualizado ? 'disponible' : 'guardado';
             estado.textContent = datos.consultado_en
                 ? (datos.disponible && !datos.desactualizado ? 'COEN · ' : 'Última consulta a COEN · ') + fechaCorte.format(new Date(datos.consultado_en))
@@ -387,6 +479,7 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
     mas.addEventListener('click', () => { cantidad += 8; dibujar(); });
     anio.addEventListener('change', () => { limpiarArchivo(); mostrarArchivo(); });
 
+    visor.addEventListener('territorio:seleccion', evento => seleccionarTerritorio(evento.detail));
     dibujar();
     cargarCoen();
     setInterval(() => { if (!document.hidden && modo === 'actualidad') cargarCoen(); }, 5 * 60_000);

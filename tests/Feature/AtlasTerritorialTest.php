@@ -88,6 +88,36 @@ class AtlasTerritorialTest extends TestCaseConBD
         $this->get('/api/geo/atlas/riesgo-validacion/5/8/16.pbf')->assertOk();
     }
 
+    public function test_el_catalogo_distrital_devuelve_un_punto_interior_y_la_provincia_para_cuentas_activas(): void
+    {
+        $this->region();
+        DB::insert(<<<'SQL'
+            INSERT INTO geo.provincias (codigo, departamento, nombre, archivo_sha256, geom)
+            VALUES ('PIU01', 'PE-PIU', 'Provincia de PeÃ±a', repeat('a', 64), ST_Multi(ST_MakeEnvelope(-80.9, -5.6, -80.4, -5.2, 4326)))
+            SQL);
+        DB::table('geo.temas')->insert([
+            'codigo' => 'riesgo-piloto', 'tipo' => 'riesgo', 'titulo' => 'Piloto distrital',
+            'periodo' => 'Prueba', 'fuente' => 'Prueba', 'ficha_url' => 'https://example.test/ficha',
+            'archivo_ruta' => 'prueba.zip', 'archivo_sha256' => str_repeat('a', 64), 'notas' => '',
+            'leyenda' => '[{"clase":3,"nombre":"Alto","color":"#a00"}]',
+        ]);
+        DB::insert(<<<'SQL'
+            INSERT INTO geo.zonas_tematicas (tema, clase, distrito, departamento, ubigeo, km2, geom)
+            VALUES ('riesgo-piloto', 3, 'Piloto', 'Piura', '200199', 1, ST_Multi(ST_MakeEnvelope(-80.8, -5.5, -80.6, -5.3, 4326)))
+            SQL);
+
+        $ruta = '/api/geo/atlas/distritos';
+        $this->getJson($ruta)->assertUnauthorized();
+        $this->actingAs($this->usuario('Consulta'))->getJson($ruta)->assertOk()
+            ->assertJsonCount(1, 'distritos')
+            ->assertJsonPath('distritos.0.ubigeo', '200199')
+            ->assertJsonPath('distritos.0.provinciaCodigo', 'PIU01')
+            ->assertJsonPath('distritos.0.provincia', 'Provincia de Peña')
+            ->assertJsonPath('distritos.0.region', 'PE-PIU')
+            ->assertJsonPath('distritos.0.lon', -80.7)
+            ->assertJsonPath('distritos.0.lat', -5.4);
+    }
+
     public function test_encuadra_una_provincia_consultada_por_una_cuenta_activa(): void
     {
         $this->region();

@@ -58,7 +58,7 @@
     border-bottom: 1px solid currentColor;
     border-radius: 0 0 60% 60%;
 }
-.workbar:has(.guia-bienvenida:not([hidden])) { flex-wrap: wrap; }
+.workbar:has(:is(.guia-bienvenida, .guia-acompanamiento):not([hidden])) { flex-wrap: wrap; }
 .guia-bienvenida:not([hidden]) {
     display: flex;
     flex: 0 0 100%;
@@ -102,17 +102,57 @@
 .guia-panel-cabecera p { margin: 0 0 .14rem; color: var(--atlas-suave); font-size: .79rem; }
 .guia-panel h2 { margin: 0; font-size: clamp(1.2rem, 4vw, 1.55rem); line-height: 1.18; }
 .guia-panel h2:focus { outline: none; }
-.guia-pasos { display: grid; gap: .45rem; margin: .7rem 0; padding: 0; list-style: none; }
-.guia-pasos li {
-    padding: .58rem .68rem;
+.guia-avance { display: grid; gap: .3rem; margin: .8rem 0; }
+.guia-avance p { margin: 0; color: var(--atlas-suave); font-size: .78rem; font-weight: 650; }
+.guia-avance progress { width: 100%; block-size: .45rem; accent-color: var(--atlas-acento); }
+.guia-paso {
+    padding: clamp(.85rem, 3vw, 1.15rem);
     border: 1px solid var(--atlas-borde);
-    border-radius: .52rem;
+    border-radius: .68rem;
     background: var(--atlas-destacado);
-    font-size: .9rem;
-    line-height: 1.45;
+    line-height: 1.5;
 }
-.guia-pasos p { margin: .18rem 0 0; color: var(--atlas-suave); font-size: .84rem; }
-.guia-panel > .guia-acciones { justify-content: flex-end; }
+.guia-paso h3 { margin: 0; font-size: 1.06rem; }
+.guia-paso h3:focus { outline: none; }
+.guia-paso p { margin: .32rem 0 0; color: var(--atlas-suave); font-size: .9rem; }
+.guia-probar { min-height: 2.75rem; margin-top: .8rem; }
+.guia-navegacion { justify-content: space-between; margin-top: .75rem; }
+.guia-paginacion { display: flex; flex-wrap: wrap; gap: .35rem; }
+.guia-paginacion .btn-sec:disabled { opacity: .55; cursor: default; }
+.guia-acompanamiento:not([hidden]) {
+    display: flex;
+    flex: 0 0 100%;
+    box-sizing: border-box;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .35rem .7rem;
+    margin-block: .35rem;
+    padding: .42rem .6rem;
+    border: 1px solid var(--atlas-borde);
+    border-inline-start: 3px solid var(--atlas-acento);
+    border-radius: .62rem;
+    background: var(--atlas-destacado);
+    color: var(--atlas-tinta);
+}
+.guia-aviso { flex: 1 1 13rem; display: flex; align-items: center; gap: .55rem; }
+.guia-aviso p { margin: 0; font-size: .82rem; line-height: 1.35; }
+.guia-aviso .guia-avatar { margin: .06rem; }
+.guia-destacado {
+    outline: 3px solid var(--atlas-acento) !important;
+    outline-offset: 3px;
+    scroll-margin-block: .85rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .guia-panel[open] .guia-avatar, .guia-acompanamiento:not([hidden]) .guia-avatar {
+        animation: guia-saludo .46s ease-out both;
+    }
+    @keyframes guia-saludo {
+        from { transform: translateY(4px) rotate(-8deg); }
+        65% { transform: translateY(-2px) rotate(5deg); }
+        to { transform: none; }
+    }
+}
 @media (max-width: 420px) {
     .guia-activador { padding-inline: .25rem .42rem; font-size: .82rem; gap: .32rem; }
     .guia-panel { padding: .8rem; }

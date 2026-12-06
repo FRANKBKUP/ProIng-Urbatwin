@@ -9,6 +9,7 @@ import { iniciarExploracion } from './geo-exploracion.js';
 import { iniciarContextoMapa } from './geo-contexto.js';
 import { iniciarLluviaMapa } from './geo-lluvia-mapa.js';
 import { iniciarObservatorio } from './geo-observatorio.js';
+import { iniciarAniegos } from './geo-aniegos.js';
 
 const sateliteBase = {
     type: 'raster',
@@ -99,7 +100,7 @@ function iniciarVisor() {
     let lugares = [];
     let avataresDelGrupo = [];
     let grupoEncuadrado = '';
-    let marcador = null;
+    let solicitudDistrito;
     let mapaListo = false;
     let respaldoActivo = false;
     let erroresCartografia = 0;
@@ -108,12 +109,15 @@ function iniciarVisor() {
     let focoPendiente = visor.dataset.lugar;
     let puntoActual = null;
     const lluvia = iniciarLluviaMapa(visor, pedir);
-    const exploracion = iniciarExploracion(visor, pedir, lluvia.cambiarRegion);
+    const exploracion = iniciarExploracion(visor, pedir, lluvia.cambiarRegion, enfocarDistrito);
     const fichaFlotante = el('ficha-dialogo');
     let contextoMapa;
     const panel = el('panel-lectura');
     const botonPanel = el('ampliar');
     const botonPantalla = el('pantalla');
+    const regionActiva = el('region');
+    regionActiva.addEventListener('change', () => solicitudDistrito?.abort());
+    el('provincia').addEventListener('change', () => solicitudDistrito?.abort());
     const fondoPanel = el('panel-fondo');
     const movil = matchMedia('(max-width: 880px)');
     const reducir = matchMedia('(prefers-reduced-motion: reduce)');
@@ -133,10 +137,23 @@ function iniciarVisor() {
 
     actualizarPanel(panelVisible);
     visor.classList.add('geo-panel-preparado');
+    const aniegos = iniciarAniegos(visor, () => {
+        lluvia.detener();
+        actualizarPanel(true);
+        panel.scrollTop = 0;
+    }, () => {
+        visor.querySelector('[data-observatorio="actualidad"]').click();
+        const filtro = el('reportes-tipo');
+        filtro.value = 'cierre';
+        filtro.dispatchEvent(new Event('change'));
+        filtro.focus();
+    }, (lon, lat) => seleccionarPunto(lon, lat, 15));
+    visor.addEventListener('lluvia:panel', () => { if (!el('tiempo').hidden) aniegos.detener(); });
     const observatorio = iniciarObservatorio(visor, pedir,
         () => { if (movil.matches) actualizarPanel(false, true); }, lluvia.detener);
     for (const boton of visor.querySelectorAll('[data-observatorio]')) {
         boton.addEventListener('click', () => {
+            aniegos.detener();
             if (!el('tiempo').hidden) lluvia.detener();
             panel.scrollTop = 0;
             actualizarPanel(true, true);
@@ -199,7 +216,7 @@ function iniciarVisor() {
     }
 
     const cambioCabecera = new ResizeObserver(ajustarAltoMovil);
-    for (const cabecera of document.querySelectorAll('#menu-principal, .workbar, .geo-rutas')) cambioCabecera.observe(cabecera);
+    for (const cabecera of document.querySelectorAll('#menu-principal, .workbar, .geo-rutas, .geo-piura-resumen')) cambioCabecera.observe(cabecera);
     window.addEventListener('resize', ajustarAltoMovil);
     ajustarAltoMovil();
 
@@ -235,13 +252,21 @@ function iniciarVisor() {
                 }
                 contextoMapa = iniciarContextoMapa(mapa, visor);
                 lluvia.conectar(mapa);
+                aniegos.conectar(mapa);
+                const medicionPiura = el('piura-medicion');
+                medicionPiura.disabled = false;
+                medicionPiura.addEventListener('click', () => {
+                    const estacion = visor.querySelector('[data-lluvia-modo="episodio"]');
+                    if (el('tiempo').hidden) el('lluvia-abrir').click();
+                    estacion.click();
+                });
                 atlas = iniciarAtlas(mapa, visor, temas, cambiarModo, pedir,
-                    punto => lluvia.inspeccionar(punto) ?? contextoMapa(punto));
+                    punto => lluvia.inspeccionar(punto) ?? aniegos.inspeccionar(punto) ?? contextoMapa(punto));
                 observatorio.conectar(mapa);
                 exploracion.conectar();
                 const mostrarEquipo = el('equipo-visible');
                 const panelPersonas = mostrarEquipo.closest('details');
-                const cargarEquipo = () => iniciarPersonas(mapa, visor, (lon, lat) => enfocarPunto(lon, lat, 13, false), pedir);
+                const cargarEquipo = () => iniciarPersonas(mapa, visor, (lon, lat) => enfocarPunto(lon, lat, 13), pedir);
                 if (panelPersonas.open || mostrarEquipo.checked) cargarEquipo();
                 else {
                     const abrirPanel = () => {
@@ -284,8 +309,14 @@ function iniciarVisor() {
                     if (lugar) {
                         enfocarLugar(lugar);
                     } else if (!lluvia.abrirPunto(point)) {
-                        const objeto = contextoMapa?.(point);
-                        enfocarPunto(lngLat.lng, lngLat.lat, mapa.getZoom(), true, objeto);
+                        const objeto = aniegos.inspeccionar(point) ?? contextoMapa?.(point);
+                        const codigo = mapa.getZoom() < 7.5 ? atlas.regionEn(point) : null;
+                        if (codigo && regionActiva.value !== codigo && !objeto) {
+                            regionActiva.value = codigo;
+                            regionActiva.dispatchEvent(new Event('change'));
+                            return;
+                        }
+                        seleccionarPunto(lngLat.lng, lngLat.lat, mapa.getZoom(), objeto);
                         if (objeto?.url) abrirFicha();
                     }
                 }
@@ -442,31 +473,42 @@ function iniciarVisor() {
         resultado.hidden = true;
     }
 
-    function enfocarPunto(lon, lat, zoom = 13, mostrarPin = true, objeto = null) {
-        puntoActual = { lon, lat, zoom, mostrarPin };
+    function enfocarPunto(lon, lat, zoom = 13) {
+        seleccionarPunto(lon, lat, zoom, null, true);
+        moverAlPunto(puntoActual);
+    }
+
+    function seleccionarPunto(lon, lat, zoom, objeto = null, consultarCapa = mostrarCapa.checked) {
+        solicitudDistrito?.abort();
+        puntoActual = { lon, lat, zoom };
         longitud.value = lon.toFixed(7);
         latitud.value = lat.toFixed(7);
-        moverAlPunto(puntoActual);
-        analizarPunto(puntoActual);
+        if (consultarCapa) analizarPunto(puntoActual);
+        else limpiarResultado();
         el('ver-punto').hidden = false;
         exploracion.seleccionarPunto(lon, lat, objeto);
     }
 
-    function moverAlPunto({ lon, lat, zoom, mostrarPin }) {
+    function moverAlPunto({ lon, lat, zoom }) {
         if (!mapaListo) return;
         const centro = [lon, Math.max(-85, Math.min(85, lat))];
         mapa.easeTo({ center: centro, zoom: Math.max(zoom, mapa.getZoom()), duration: reducir.matches ? 0 : 435 });
-        if (mostrarPin) dibujarMarcador(...centro);
-        else {
-            marcador?.remove();
-            marcador = null;
-        }
     }
 
-    function dibujarMarcador(lon, lat) {
-        if (!mapaListo) return;
-        if (marcador) marcador.setLngLat([lon, lat]);
-        else marcador = new Marker({ color: '#124d66' }).setLngLat([lon, lat]).addTo(mapa);
+    async function enfocarDistrito(distrito) {
+        if (!atlas) return;
+        solicitudDistrito?.abort();
+        const control = new AbortController();
+        solicitudDistrito = control;
+        try {
+            const datos = await pedir(visor.dataset.distrito.replace('__codigo__', distrito.ubigeo), { signal: control.signal });
+            if (!control.signal.aborted) atlas.enfocarDistrito(datos);
+        } catch (error) {
+            if (error.name !== 'AbortError') {
+                moverAlPunto({ lon: distrito.lon, lat: distrito.lat, zoom: 12 });
+                aviso('El límite distrital no pudo cargarse. Se muestra el punto de referencia.');
+            }
+        }
     }
 
     function encuadrar() {

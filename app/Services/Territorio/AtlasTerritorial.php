@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 class AtlasTerritorial
 {
+    public const CACHE_DISTRITOS = 'atlas:distritos:v3';
+
     public function temas(): Collection
     {
         return DB::table('geo.temas')->whereNull('retirada_en')->orderByDesc('tipo')->orderBy('codigo')
@@ -26,7 +28,12 @@ class AtlasTerritorial
 
     public function provincias(): Collection
     {
-        return DB::table('geo.provincias')->orderBy('nombre')->get(['codigo', 'departamento', 'nombre']);
+        return DB::table('geo.provincias')->orderBy('nombre')->get(['codigo', 'departamento', 'nombre'])
+            ->map(function (object $provincia): object {
+                $provincia->nombre = $this->nombreLegible($provincia->nombre);
+
+                return $provincia;
+            });
     }
 
     public function provincia(string $codigo): array
@@ -39,11 +46,66 @@ class AtlasTerritorial
         abort_if($fila === null, 404);
 
         return [
-            'nombre' => $fila->nombre,
+            'nombre' => $this->nombreLegible($fila->nombre),
             'departamento' => $fila->departamento,
             'limites' => [[$fila->oeste, $fila->sur], [$fila->este, $fila->norte]],
             'geometria' => json_decode($fila->geometria, true, 512, JSON_THROW_ON_ERROR),
         ];
+    }
+
+    public function distritos(): array
+    {
+        return Cache::remember(self::CACHE_DISTRITOS, now()->addHours(6), fn () => $this->leerDistritos());
+    }
+
+    private function leerDistritos(): array
+    {
+        $distritos = DB::select(<<<'SQL'
+            WITH unicos AS (
+                SELECT DISTINCT ON (z.ubigeo) z.ubigeo, z.distrito, z.departamento, z.geom
+                FROM geo.zonas_tematicas z JOIN geo.temas t ON t.codigo = z.tema
+                WHERE t.tipo = 'riesgo' AND t.retirada_en IS NULL AND z.ubigeo ~ '^[0-9]{6}$'
+                ORDER BY z.ubigeo, t.periodo DESC, t.codigo, z.id
+            ), puntos AS MATERIALIZED (
+                SELECT ubigeo, distrito, departamento, ST_PointOnSurface(geom) AS punto FROM unicos
+            )
+            SELECT puntos.ubigeo, puntos.distrito AS nombre, puntos.departamento,
+                   provincia.nombre AS provincia, provincia.codigo AS "provinciaCodigo",
+                   COALESCE(provincia.departamento, region.codigo) AS region,
+                   round(ST_X(punto)::numeric, 5)::float8 AS lon, round(ST_Y(punto)::numeric, 5)::float8 AS lat
+            FROM puntos
+            LEFT JOIN LATERAL (
+                SELECT codigo, nombre, departamento FROM geo.provincias
+                WHERE ST_Covers(geom, puntos.punto)
+                ORDER BY ST_Contains(geom, puntos.punto) DESC, codigo LIMIT 1
+            ) provincia ON true
+            LEFT JOIN LATERAL (
+                SELECT codigo FROM geo.departamentos
+                WHERE provincia.codigo IS NULL AND ST_Covers(geom, puntos.punto)
+                ORDER BY codigo LIMIT 1
+            ) region ON true
+            ORDER BY puntos.distrito, puntos.ubigeo
+            SQL);
+
+        return array_map(function (object $distrito): array {
+            foreach (['nombre', 'departamento', 'provincia'] as $campo) {
+                $distrito->{$campo} = $this->nombreLegible($distrito->{$campo});
+            }
+
+            return (array) $distrito;
+        }, $distritos);
+
+    }
+
+    private function nombreLegible(?string $nombre): ?string
+    {
+        if ($nombre === null || ! preg_match('/[ÃÂ]|â€/u', $nombre)) {
+            return $nombre;
+        }
+
+        $texto = mb_convert_encoding($nombre, 'Windows-1252', 'UTF-8');
+
+        return mb_check_encoding($texto, 'UTF-8') ? $texto : $nombre;
     }
 
     public function distrito(string $ubigeo): array
@@ -58,7 +120,7 @@ class AtlasTerritorial
         abort_if($fila === null, 404);
 
         return [
-            'nombre' => $fila->nombre,
+            'nombre' => $this->nombreLegible($fila->nombre),
             'limites' => [[$fila->oeste, $fila->sur], [$fila->este, $fila->norte]],
             'geometria' => json_decode($fila->geometria, true, 512, JSON_THROW_ON_ERROR),
         ];
@@ -127,6 +189,13 @@ class AtlasTerritorial
             WHERE t.retirada_en IS NULL
             ORDER BY t.tipo DESC, t.codigo
             SQL, [$longitud, $latitud]);
+
+        if ($provincia !== null) {
+            $provincia->nombre = $this->nombreLegible($provincia->nombre);
+        }
+        foreach ($capas as $capa) {
+            $capa->distrito = $this->nombreLegible($capa->distrito);
+        }
 
         return compact('provincia', 'departamento', 'capas');
     }

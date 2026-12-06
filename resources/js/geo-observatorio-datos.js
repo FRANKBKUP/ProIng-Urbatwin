@@ -9,7 +9,47 @@ const parteCatacaos = {
 };
 const anexoCatacaos = 'https://portal.indeci.gob.pe/wp-content/uploads/2026/11/REPORTE-COMPLEMENTARIO-N.%C2%BA-16768-1DIC2026-LLUVIAS-INTENSAS-EN-EL-DISTRITO-DE-CATACAOS-PIURA-5.pdf#page=8';
 
+const anexoChulucanas = 'https://portal.indeci.gob.pe/wp-content/uploads/2026/11/REPORTE-COMPLEMENTARIO-N.%C2%BA-16362-23NOV2026-LLUVIAS-INTENSAS-EN-EL-DISTRITO-DE-CHULUCANAS-PIURA-1.pdf#page=5';
+const anexoPitipo = 'https://portal.indeci.gob.pe/wp-content/uploads/2026/12/REPORTE-COMPLEMENTARIO-N.%C2%BA-16895-3DIC2026-LLUVIAS-INTENSAS-EN-EL-DISTRITO-DE-PITIPO-LAMBAYEQUE-1.pdf#page=5';
+
 export const reportesDocumentados = [
+    {
+        id: 'tumbes-pizarro-diciembre', fecha: '2026-12-04', corte: '2026-12-05T00:05:00-05:00',
+        region: 'Tumbes', provincia: 'Tumbes', lugar: 'Las Mercedes y Puerto Pizarro · Tumbes', distritos: ['240101'],
+        titulo: 'Inundaciones por quebradas en Las Mercedes y Puerto Pizarro', tipo: 'oficial', origen: 'COEN–INDECI',
+        resumen: 'El parte documenta afectaciones en viviendas e infraestructura de transporte en ambos centros poblados tras las lluvias del 4 de diciembre.',
+        fuentes: [{ nombre: 'COEN–INDECI · Reporte 16953', url: 'https://portal.indeci.gob.pe/emergencias/reporte-complementario-n-16953-5-12-2026-coen-indeci-0005-horas-reporte-n-1-lluvias-intensas-en-el-distrito-de-tumbes-tumbes/' }],
+    },
+    {
+        id: 'chulucanas-lluvias-2658', fecha: '2026-11-22', corte: '2026-12-04T23:07:00-05:00',
+        region: 'Piura', provincia: 'Morropón', lugar: 'Chulucanas · Morropón', distritos: ['200401'],
+        titulo: 'Inundación y daños viales en Chulucanas', tipo: 'via', origen: 'COEN–INDECI',
+        resumen: 'COEN documentó aniegos en áreas urbanas y afectación vial que aisló a Yapatera, Paccha y Sol Sol durante la emergencia iniciada el 22 de noviembre.',
+        vias: [{ nombre: 'Accesos a Yapatera, Paccha y Sol Sol', estado: 'Aislamiento documentado', detalle: 'El informe registra el aislamiento durante el evento. Consulta el estado actual antes de desplazarte.' }],
+        fuentes: [
+            { nombre: 'COEN–INDECI · Informe de emergencia 2658', url: 'https://portal.indeci.gob.pe/emergencias/reporte-complementario-n-16362-23-11-2026-coen-indeci-2340-horas-reporte-n-1-lluvias-intensas-en-el-distrito-de-chulucanas-piura/' },
+            { nombre: 'Anexo del parte 16362', url: anexoChulucanas },
+        ],
+        medios: [
+            { archivo: 'chulucanas-lluvias-23nov-2026.jpg', alt: 'Agua acumulada en una vivienda en Chulucanas', credito: 'Vivienda anegada · COEN–INDECI · 23 nov. 2026', url: anexoChulucanas },
+            { archivo: 'chulucanas-limpieza-23nov-2026.jpg', alt: 'Maquinaria en una vía con lodo en Chulucanas', credito: 'Trabajos con maquinaria · COEN–INDECI · 23 nov. 2026', url: anexoChulucanas },
+        ],
+    },
+    {
+        id: 'pitipo-rio-la-leche-276372', fecha: '2026-11-26', corte: '2026-12-03T22:15:00-05:00',
+        region: 'Lambayeque', provincia: 'Ferreñafe', lugar: 'Pítipo · Ferreñafe', distritos: ['140205'],
+        titulo: 'Lluvias y crecida del río La Leche en Pítipo', tipo: 'via', origen: 'COEN–INDECI',
+        resumen: 'Se registraron daños en viviendas, el puesto de salud de Motupillo, vías y servicios básicos. El informe indicaba tránsito restringido al corte.',
+        cauce: 'Río La Leche',
+        vias: [{ nombre: 'Vías del distrito de Pítipo', estado: 'Tránsito restringido al corte', detalle: 'El parte indica restricción de tránsito sin identificar cada tramo.' }],
+        fuentes: [
+            { nombre: 'COEN–INDECI · Reporte 16895 / SINPAD 276372', url: 'https://portal.indeci.gob.pe/emergencias/reporte-complementario-n-16895-3-12-2026-coen-indeci-2215-horas-reporte-n-o-1-lluvias-intensas-en-el-distrito-de-pitipo-lambayeque/' },
+            { nombre: 'Anexo fotográfico · COEN–INDECI', url: anexoPitipo },
+        ],
+        medios: [
+            { archivo: 'pitipo-lluvias-26nov-2026.jpg', alt: 'Interior de una vivienda afectada por las lluvias de Pítipo', credito: 'Daños en vivienda · COEN–INDECI · 26 nov. 2026', url: anexoPitipo },
+        ],
+    },
     {
         id: 'catacaos-lluvia-4dic', fecha: '2026-12-04', corte: '2026-12-04T22:03:00-05:00',
         region: 'Piura', provincia: 'Piura', lugar: 'El Pedregal, Catacaos', distritos: ['200105'],

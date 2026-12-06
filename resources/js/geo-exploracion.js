@@ -12,10 +12,11 @@ function crear(etiqueta, texto, clase) {
 const numero = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 });
 const nombrar = texto => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 
-export function iniciarExploracion(visor, pedir, alElegirRegion) {
+export function iniciarExploracion(visor, pedir, alElegirRegion, alElegirDistrito) {
     const el = id => visor.querySelector('#geo-' + id);
     const region = el('region');
     const provincia = el('provincia');
+    const selectorDistrito = el('distrito');
     const ubicacion = el('ficha-ubicacion');
     const estado = el('ficha-estado');
     const filtros = [...visor.querySelectorAll('[data-consulta-geo]')];
@@ -33,23 +34,85 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
     let conectado = false;
     let busquedaPendiente;
     let partesOficiales = [];
+    let estadoCobertura;
+    let distritos = [];
+    let cargaDistritos;
+    let puntoReferencia;
     visor.addEventListener('observatorio:partes', evento => {
         partesOficiales = evento.detail;
         const cobertura = el('ficha-evidencia').querySelector('.geo-cobertura');
         if (cobertura && !cobertura.contains(document.activeElement)) mostrarCobertura(cobertura, contextoEvidencia());
     });
 
+    visor.addEventListener('observatorio:cobertura', evento => {
+        estadoCobertura = evento.detail.estado;
+        const cobertura = el('ficha-evidencia').querySelector('.geo-cobertura');
+        if (cobertura && !cobertura.contains(document.activeElement)) mostrarCobertura(cobertura, contextoEvidencia());
+    });
+
     visor.addEventListener('observatorio:distrito', evento => seleccionarDistrito(evento.detail));
+
+    function cargarDistritos() {
+        cargaDistritos ??= pedir(visor.dataset.distritos).then(datos => {
+            distritos = datos.distritos;
+        }).catch(error => {
+            cargaDistritos = null;
+            throw error;
+        });
+        return cargaDistritos;
+    }
+
+    async function cargarOpcionesDistrito() {
+        selectorDistrito.disabled = true;
+        selectorDistrito.replaceChildren(new Option(region.value ? 'Cargando distritos…' : 'Elige una región', ''));
+        if (!region.value) return;
+        try {
+            await cargarDistritos();
+            const disponibles = distritos.filter(item => item.region === region.value
+                && (!provincia.value || item.provinciaCodigo === provincia.value));
+            selectorDistrito.replaceChildren(new Option(disponibles.length ? 'Todos los distritos' : 'Sin distritos en el catálogo', ''),
+                ...disponibles.map(item => new Option(item.nombre, item.ubigeo)));
+            selectorDistrito.disabled = !disponibles.length;
+            if (disponibles.some(item => item.ubigeo === distritoReferencia?.ubigeo)) selectorDistrito.value = distritoReferencia.ubigeo;
+        } catch {
+            selectorDistrito.replaceChildren(new Option('Catálogo temporalmente no disponible', ''));
+        }
+    }
+
+    function publicarSeleccion(zona, distrito, referencia) {
+        const codigoDistrito = distrito?.ubigeo;
+        const codigoProvincia = codigoDistrito?.slice(0, 4)
+            ?? distritos.find(item => item.provinciaCodigo === ambito?.codigo)?.ubigeo.slice(0, 4);
+        const codigoRegion = codigoProvincia?.slice(0, 2)
+            ?? distritos.find(item => item.region === ambito?.region)?.ubigeo.slice(0, 2);
+        visor.dispatchEvent(new CustomEvent('territorio:seleccion', { detail: {
+            departamento: codigoRegion,
+            provincia: codigoProvincia,
+            distrito: codigoDistrito,
+            regionCodigo: ficha?.departamento?.codigo ?? ambito?.region,
+            provinciaCodigo: ficha?.provincia?.codigo ?? (ambito?.codigo !== ambito?.region ? ambito?.codigo : undefined),
+            regionNombre: zona.region,
+            provinciaNombre: zona.provincia,
+            distritoNombre: zona.distrito,
+            ...referencia,
+        } }));
+    }
 
     const url = (producto, codigo) => visor.dataset.lluvia.replace('__producto__', producto)
         .replace('__codigo__', encodeURIComponent(codigo));
 
-    function filtrar() {
+    async function filtrar() {
         const texto = nombrar(buscar.value);
         sugerencias.replaceChildren();
         sugerencias.hidden = !texto;
         if (!texto) return;
-        const opciones = ambitos.filter(item => nombrar(item.nombre).includes(texto)).slice(0, 8);
+        try { await cargarDistritos(); } catch { /* El buscador mantiene regiones y provincias. */ }
+        if (nombrar(buscar.value) !== texto || !buscar.closest('.geo-localizar').contains(document.activeElement)) return;
+        const opciones = [
+            ...ambitos,
+            ...distritos.map(item => ({ ...item, detalle: 'Distrito · ' + [item.provincia, item.departamento].filter(Boolean).join(', ') })),
+        ].filter(item => nombrar(item.nombre).includes(texto) || item.ubigeo?.startsWith(texto))
+            .sort((a, b) => Number(nombrar(b.nombre) === texto) - Number(nombrar(a.nombre) === texto)).slice(0, 8);
         for (const item of opciones) {
             const boton = crear('button');
             boton.type = 'button';
@@ -60,7 +123,8 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
                     aplicarBusqueda(item);
                 } else {
                     busquedaPendiente = item;
-                    seleccionarAmbito(item.codigo, item.region);
+                    if (item.ubigeo) elegirDistritoCatalogo(item);
+                    else seleccionarAmbito(item.codigo, item.region);
                 }
                 buscar.focus();
                 sugerencias.hidden = true;
@@ -69,7 +133,7 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
             li.append(boton);
             sugerencias.append(li);
         }
-        if (!opciones.length) sugerencias.append(crear('li', 'No encontramos una región o provincia.'));
+        if (!opciones.length) sugerencias.append(crear('li', 'No encontramos una región, provincia ni distrito.'));
     }
     buscar.addEventListener('input', filtrar);
     buscar.addEventListener('focus', filtrar);
@@ -89,11 +153,30 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
         if (evento.key === 'Escape') { buscar.focus(); sugerencias.hidden = true; }
     });
 
-    region.addEventListener('change', () => seleccionarAmbito(region.value, region.value));
-    provincia.addEventListener('change', () => seleccionarAmbito(provincia.value || region.value, region.value));
+    region.addEventListener('change', () => {
+        seleccionarAmbito(region.value, region.value);
+        cargarOpcionesDistrito();
+    });
+    provincia.addEventListener('change', () => {
+        seleccionarAmbito(provincia.value || region.value, region.value);
+        cargarOpcionesDistrito();
+    });
+    selectorDistrito.addEventListener('change', () => {
+        const item = distritos.find(zona => zona.ubigeo === selectorDistrito.value);
+        if (item) elegirDistritoCatalogo(item);
+        else provincia.dispatchEvent(new Event('change'));
+    });
     for (const filtro of filtros) filtro.addEventListener('change', mostrarFicha);
 
     function aplicarBusqueda(item) {
+        if (item.ubigeo) {
+            region.value = item.region ?? '';
+            region.dispatchEvent(new CustomEvent('change', { detail: { encuadrar: false } }));
+            if (item.provinciaCodigo) provincia.value = item.provinciaCodigo;
+            elegirDistritoCatalogo(item);
+            cargarOpcionesDistrito();
+            return;
+        }
         region.value = item.region;
         region.dispatchEvent(new Event('change'));
         if (item.codigo !== item.region) {
@@ -115,6 +198,7 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
         ficha = null;
         objeto = null;
         distritoReferencia = null;
+        puntoReferencia = null;
         ambito = ambitos.find(item => item.codigo === codigo);
         const acceso = el('ver-punto');
         acceso.textContent = 'Ver ficha de la zona';
@@ -122,6 +206,15 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
         estado.textContent = '';
         alElegirRegion(departamento);
         mostrarFicha();
+        publicarSeleccion(contextoEvidencia());
+    }
+
+    function elegirDistritoCatalogo(item) {
+        seleccionarDistrito({ distrito: item.nombre, ubigeo: item.ubigeo, region: item.departamento,
+            regionCodigo: item.region, provincia: item.provincia, provinciaCodigo: item.provinciaCodigo,
+            lon: item.lon, lat: item.lat });
+        alElegirDistrito(item);
+        seleccionarPunto(item.lon, item.lat, null, distritoReferencia);
     }
 
     function seleccionarDistrito(distrito) {
@@ -129,26 +222,31 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
         ficha = null;
         objeto = null;
         distritoReferencia = distrito;
-        const departamento = regiones.find(item => nombrar(item.textContent) === nombrar(distrito.region));
+        puntoReferencia = Number.isFinite(distrito.lon) ? { lon: distrito.lon, lat: distrito.lat } : null;
+        const departamento = regiones.find(item => item.value === distrito.regionCodigo || nombrar(item.textContent) === nombrar(distrito.region));
         ambito = ambitos.find(item => item.region === departamento?.value && item.codigo !== item.region
             && distrito.provincia && nombrar(item.nombre) === nombrar(distrito.provincia))
             ?? ambitos.find(item => item.codigo === departamento?.value);
         const acceso = el('ver-punto');
-        acceso.textContent = 'Ver ficha de la zona';
+        acceso.textContent = 'Ver ficha de ' + distrito.distrito;
         acceso.hidden = false;
         estado.textContent = '';
         mostrarFicha();
+        publicarSeleccion(contextoEvidencia(), distrito, puntoReferencia);
     }
 
-    async function seleccionarPunto(lon, lat, rasgo) {
+    async function seleccionarPunto(lon, lat, rasgo, distritoElegido = null) {
         consulta?.abort();
         const control = new AbortController();
         consulta = control;
         ficha = null;
-        ambito = null;
-        distritoReferencia = null;
+        if (!distritoElegido) ambito = null;
+        distritoReferencia = distritoElegido;
+        puntoReferencia = { lon, lat };
         objeto = rasgo;
-        el('ver-punto').textContent = 'Ver ficha del punto';
+        const acceso = el('ver-punto');
+        acceso.textContent = distritoElegido ? 'Ver ficha de ' + distritoElegido.distrito : 'Ver ficha del punto';
+        acceso.hidden = false;
         meteorologia?.abort();
         ubicacion.textContent = numero.format(lat) + '°, ' + numero.format(lon) + '°';
         estado.textContent = 'Cruzando capas territoriales…';
@@ -158,9 +256,12 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
                 body: JSON.stringify({ longitud: lon, latitud: lat }) });
             if (control.signal.aborted) return;
             ficha = resultado;
-            ambito = ambitos.find(item => item.codigo === (ficha.provincia?.codigo || ficha.departamento?.codigo));
+            ambito = ambitos.find(item => item.codigo === (ficha.provincia?.codigo || ficha.departamento?.codigo)) ?? ambito;
+            const distrito = distritoElegido ?? ficha.capas.find(capa => capa.ubigeo);
+            if (distrito?.distrito) acceso.textContent = 'Ver ficha de ' + distrito.distrito;
             estado.textContent = '';
             mostrarFicha();
+            publicarSeleccion(contextoEvidencia(), distrito, puntoReferencia);
         } catch (error) {
             if (error.name !== 'AbortError') estado.textContent = 'No se pudo consultar el punto. Intenta seleccionarlo de nuevo.';
         }
@@ -170,8 +271,8 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
         meteorologia?.abort();
         const control = new AbortController();
         meteorologia = control;
-        const distrito = ficha?.capas.find(capa => capa.distrito) ?? distritoReferencia;
-        const titulo = objeto?.titulo ?? ambito?.nombre ?? distritoReferencia?.region ?? (ficha ? 'Punto fuera de los límites disponibles' : 'Elige una región, provincia o punto en el mapa.');
+        const distrito = distritoReferencia ?? ficha?.capas.find(capa => capa.distrito);
+        const titulo = objeto?.titulo ?? ambito?.nombre ?? distritoReferencia?.region ?? (ficha ? 'Punto fuera de los límites disponibles' : puntoReferencia ? 'Punto seleccionado' : 'Elige una región, provincia o distrito.');
         ubicacion.textContent = [distrito?.distrito && distrito.distrito !== titulo ? distrito.distrito : null, titulo].filter(Boolean).join(' · ');
 
         for (const filtro of filtros) {
@@ -348,12 +449,12 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
 
     function contextoEvidencia() {
         const capa = ficha?.capas.find(item => item.distrito);
-        const ubigeo = objeto?.ubigeo || capa?.ubigeo || distritoReferencia?.ubigeo;
+        const ubigeo = objeto?.ubigeo || distritoReferencia?.ubigeo || capa?.ubigeo;
         const referencia = incidentes.find(item => item.ubigeo === ubigeo);
         const regionSeleccionada = regiones.find(opcion => opcion.value === ambito?.region);
         return {
             ubigeo,
-            distrito: capa?.distrito ?? distritoReferencia?.distrito ?? referencia?.distrito,
+            distrito: distritoReferencia?.distrito ?? capa?.distrito ?? referencia?.distrito,
             provincia: ficha?.provincia?.nombre ?? referencia?.provincia ?? (ambito?.codigo !== ambito?.region ? ambito?.nombre : null),
             region: ficha?.departamento?.nombre ?? distritoReferencia?.region ?? regionSeleccionada?.textContent.trim(),
             regionCompleta: Boolean(ambito && ambito.codigo === ambito.region && !ficha && !ubigeo),
@@ -392,7 +493,10 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
             noticias.append(...locales.slice(0, 6).map(item => tarjetaNoticia(item, visor.dataset.img)));
             resultado.append(crear('h5', 'Cobertura de ' + nombre), noticias);
         } else {
-            resultado.append(crear('p', 'Las fuentes consultadas aún no tienen un reporte vinculado a esta ubicación.', 'geo-cobertura-aviso'));
+            const mensaje = estadoCobertura === 'consultando' ? 'Consultando el archivo de COEN para esta ubicación…'
+                : estadoCobertura === 'indisponible' ? 'El archivo de COEN no respondió. Puedes consultar las fuentes disponibles.'
+                : 'Aún no encontramos un reporte publicado para esta ubicación.';
+            resultado.append(crear('p', mensaje, 'geo-cobertura-aviso'));
         }
         if (!zona.regionCompleta && locales.length === 0 && relacionados.length) {
             const caja = crear('section', undefined, 'geo-cobertura-regional');
@@ -408,7 +512,9 @@ export function iniciarExploracion(visor, pedir, alElegirRegion) {
             resultado.append(caja);
         }
         if (!locales.length) {
-            resultado.append(enlace('Consultar el registro oficial de emergencias', 'https://portal.indeci.gob.pe/informe/informe-de-emergencia/'));
+            const archivo = new URL('https://portal.indeci.gob.pe/informe/reportes-preliminares-complementarios-emergencias/');
+            archivo.searchParams.set('title', nombre);
+            resultado.append(enlace('Buscar ' + nombre + ' en el archivo oficial de COEN', archivo.href));
         }
         contenedor.replaceChildren(resultado);
     }

@@ -6,8 +6,18 @@
 
     const { guiaRuta, usuarioTema } = document.documentElement.dataset;
     const titulo = document.getElementById('guia-titulo');
-    const pasos = document.getElementById('guia-pasos');
-    let botonOrigen;
+    const avance = document.getElementById('guia-avance');
+    const progreso = document.getElementById('guia-progreso');
+    const pasoTitulo = document.getElementById('guia-paso-titulo');
+    const pasoDetalle = document.getElementById('guia-paso-detalle');
+    const probar = document.getElementById('guia-probar');
+    const anterior = document.getElementById('guia-anterior');
+    const siguiente = document.getElementById('guia-siguiente');
+    const acompanamiento = document.getElementById('guia-acompanamiento');
+    const mensaje = document.getElementById('guia-acompanamiento-texto');
+    const continuar = document.getElementById('guia-continuar');
+    const barra = botonGuia.closest('.workbar');
+    let botonOrigen, temaActual, paso, proximaAccion, destacado;
 
     const temas = {
         panel: {
@@ -21,9 +31,21 @@
         visor: {
             titulo: 'Explorar el visor',
             avisos: [
-                ['Encuentra reportes', 'Abre Ver reportes recientes. Usa los filtros de región, fecha y tipo de incidente.'],
-                ['Consulta el tiempo', 'Usa Ver mapa de lluvias para observar las capas satelitales o Pronóstico 24 h para consultar la estimación de una localidad.'],
-                ['Abre una ficha', 'Selecciona un punto del mapa y abre su ficha para consultar el distrito, las capas y las fuentes.'],
+                ['Encuentra una localidad', 'Busca una región, provincia o distrito. También puedes tocar el mapa para consultar el territorio bajo el cursor.',
+                    { etiqueta: 'Probar la búsqueda', abrir: '[data-observatorio="actualidad"]', foco: '#geo-buscar-ambito', desplegar: true,
+                        aviso: 'Escribe el nombre de un distrito, por ejemplo Castilla, y elige una coincidencia.' }],
+                ['Consulta cuánto llovió', 'Los acumulados indican la lluvia de un intervalo en milímetros. Un milímetro equivale a un litro por metro cuadrado.',
+                    { etiqueta: 'Ver lluvia acumulada', abrir: '#geo-lluvia-acumulada-abrir', foco: '#geo-lluvia-acumulados, #geo-lluvia-dialogo-titulo',
+                        aviso: 'Revisa la localidad, el intervalo y la fuente junto al gráfico.' }],
+                ['Revisa las próximas horas', 'El pronóstico muestra lluvia prevista y las señales de tormenta disponibles para la localidad elegida.',
+                    { etiqueta: 'Abrir pronóstico', abrir: '#geo-pronostico-abrir', foco: '#geo-pronostico-region, #geo-lluvia-dialogo-titulo',
+                        aviso: 'Comprueba la localidad y la hora antes de comparar el pronóstico.' }],
+                ['Explora las zonas con aniegos', 'Consulta los puntos críticos de Piura y revisa qué vías tienen afectaciones documentadas.',
+                    { etiqueta: 'Abrir aniegos y accesos', abrir: '#geo-aniegos-abrir', foco: '#geo-aniegos-titulo, #geo-aniegos-abrir',
+                        aviso: 'Cada referencia indica si proviene de un estudio de riesgo o de un reporte de afectación.' }],
+                ['Lee reportes y fotos', 'En los reportes recientes, usa los filtros y abre una tarjeta para consultar sus fuentes.',
+                    { etiqueta: 'Ver reportes recientes', abrir: '[data-observatorio="actualidad"]', foco: '#geo-region',
+                        aviso: 'Elige una región y abre un reporte para ver la información disponible.' }],
             ],
         },
         reportes: {
@@ -38,8 +60,11 @@
             titulo: 'Leer el mapa de lluvias',
             avisos: [
                 ['Lluvia satelital', 'El color representa intensidad estimada en milímetros por hora. Usa la leyenda para comparar zonas.'],
-                ['Agua superficial', 'La leyenda distingue agua habitual, detección de inundación y cobertura insuficiente.'],
-                ['Fecha en el mapa', 'El deslizador cambia la imagen visible. Abre Opacidad y fuentes para consultar su origen o ajustar el color.'],
+                ['Agua superficial', 'La leyenda distingue agua habitual, detección de inundación y cobertura insuficiente.',
+                    { etiqueta: 'Ver agua superficial', abrir: '[data-lluvia-modo="inundacion"]', foco: '#geo-tiempo-leyenda-titulo',
+                        aviso: 'Observa los colores de la leyenda y confirma la fecha de la imagen.' }],
+                ['Fecha en el mapa', 'El deslizador cambia la imagen visible. Abre Opacidad y fuentes para consultar su origen o ajustar el color.',
+                    { etiqueta: 'Ir al selector de fecha', foco: '#geo-hora', aviso: 'Mueve el deslizador o usa las flechas del teclado.' }],
             ],
         },
         historico: {
@@ -53,7 +78,8 @@
             titulo: 'Entender la ficha de la zona',
             avisos: [
                 ['Ubica el punto', 'El nombre y el distrito corresponden al punto seleccionado en el mapa.'],
-                ['Consulta las noticias', 'En Reportes, fotos y noticias puedes leer los datos disponibles y abrir el enlace de la fuente.'],
+                ['Consulta las noticias', 'En Reportes, fotos y noticias puedes leer los datos disponibles y abrir el enlace de la fuente.',
+                    { etiqueta: 'Ir a noticias y fotos', foco: '#geo-ficha-evidencia', aviso: 'Cada tarjeta muestra la fecha y un enlace a la fuente original.' }],
                 ['Lee el período y la cobertura', 'Revisa la fecha de cada fuente. La disponibilidad varía según la zona y el período.'],
             ],
         },
@@ -119,32 +145,134 @@
         return 'panel';
     }
 
-    function abrirGuia(contexto, origen) {
+    function estaVisible(elemento) {
+        return elemento?.getClientRects().length > 0 && !elemento.closest('[hidden], [inert], dialog:not([open])');
+    }
+
+    function elegirFoco(selector) {
+        for (const parte of selector.split(',')) {
+            const elemento = document.querySelector(parte.trim());
+            if (estaVisible(elemento) && !elemento.matches(':disabled')) return elemento;
+        }
+        return null;
+    }
+
+    function mostrarPaso(moverFoco = false) {
+        const total = temaActual.avisos.length;
+        const [encabezado, detalle, accion] = temaActual.avisos[paso];
+        pasoTitulo.textContent = encabezado;
+        pasoDetalle.textContent = detalle;
+        avance.textContent = 'Paso ' + (paso + 1) + ' de ' + total;
+        progreso.max = total;
+        progreso.value = paso + 1;
+        anterior.disabled = paso === 0;
+        siguiente.textContent = paso + 1 === total ? 'Terminar' : 'Siguiente';
+        probar.hidden = !accion || !elegirFoco(accion.abrir ?? accion.foco);
+        probar.textContent = accion?.etiqueta ?? '';
+        if (moverFoco) pasoTitulo.focus({ preventScroll: true });
+    }
+
+    function limpiarAcompanamiento() {
+        acompanamiento.hidden = true;
+        destacado?.classList.remove('guia-destacado');
+        destacado = null;
+    }
+
+    function abrirGuia(contexto, origen, retomar = false) {
         if (dialogo.open) return;
-        const tema = Object.hasOwn(temas, contexto) ? temas[contexto] : temas[contextoActual()];
+        limpiarAcompanamiento();
+        if (!retomar) {
+            temaActual = Object.hasOwn(temas, contexto) ? temas[contexto] : temas[contextoActual()];
+            paso = 0;
+        }
         botonOrigen = origen;
-        titulo.textContent = tema.titulo;
-        pasos.replaceChildren(...tema.avisos.map(([encabezado, detalle]) => {
-            const tarjeta = document.createElement('li');
-            const rotulo = document.createElement('strong');
-            const parrafo = document.createElement('p');
-            rotulo.textContent = encabezado;
-            parrafo.textContent = detalle;
-            tarjeta.append(rotulo, parrafo);
-            return tarjeta;
-        }));
+        titulo.textContent = temaActual.titulo;
+        mostrarPaso();
         dialogo.showModal();
         bienvenida.hidden = true;
         titulo.focus({ preventScroll: true });
     }
+
+    function realizarAccion(accion) {
+        const boton = accion.abrir ? elegirFoco(accion.abrir) : null;
+        const dialogoAnterior = document.querySelector('dialog[open]');
+        if (boton && dialogoAnterior && !dialogoAnterior.contains(boton)) {
+            dialogoAnterior.addEventListener('close', () => realizarAccion(accion), { once: true });
+            dialogoAnterior.close();
+            return;
+        }
+        if (boton && boton.getAttribute('aria-expanded') !== 'true') boton.click();
+        const primerDestino = document.querySelector(accion.foco);
+        if (accion.desplegar && primerDestino) {
+            const desplegable = primerDestino.closest('details');
+            if (desplegable) desplegable.open = true;
+        }
+        const destino = elegirFoco(accion.foco) ?? boton;
+        if (!destino) {
+            botonGuia.focus();
+            return;
+        }
+        const ultimoPaso = paso + 1 === temaActual.avisos.length;
+        const panelAbierto = destino.closest('dialog[open]');
+        const cabecera = panelAbierto?.querySelector('header');
+        if (cabecera) cabecera.after(acompanamiento);
+        else (panelAbierto ?? barra).append(acompanamiento);
+
+        mensaje.textContent = accion.aviso;
+        continuar.textContent = ultimoPaso ? 'Terminar guía' : 'Continuar guía';
+        acompanamiento.hidden = false;
+        destacado = destino;
+        destacado.classList.add('guia-destacado');
+        if (!destino.matches('button, a, input, select, textarea, [tabindex]')) destino.tabIndex = -1;
+        destino.focus();
+        panelAbierto?.addEventListener('close', () => {
+            if (panelAbierto.contains(acompanamiento)) barra.append(acompanamiento);
+        }, { once: true });
+    }
+
+    anterior.addEventListener('click', () => {
+        paso -= 1;
+        mostrarPaso(true);
+    });
+    siguiente.addEventListener('click', () => {
+        if (paso + 1 === temaActual.avisos.length) dialogo.close();
+        else {
+            paso += 1;
+            mostrarPaso(true);
+        }
+    });
+    probar.addEventListener('click', () => {
+        proximaAccion = temaActual.avisos[paso][2];
+        dialogo.close();
+    });
+    document.getElementById('guia-finalizar').addEventListener('click', () => {
+        const destino = destacado;
+        limpiarAcompanamiento();
+        (estaVisible(destino) ? destino : botonGuia).focus({ preventScroll: true });
+    });
+    continuar.addEventListener('click', () => {
+        if (paso + 1 === temaActual.avisos.length) {
+            const destino = destacado;
+            limpiarAcompanamiento();
+            (estaVisible(destino) ? destino : botonGuia).focus({ preventScroll: true });
+        } else {
+            paso += 1;
+            abrirGuia('', estaVisible(destacado) ? destacado : botonGuia, true);
+        }
+    });
 
     document.addEventListener('click', evento => {
         const boton = evento.target.closest('button[data-guia-contexto]');
         if (boton) abrirGuia(boton.dataset.guiaContexto, boton);
     });
     dialogo.addEventListener('close', () => {
-        const volverAlOrigen = botonOrigen?.isConnected && botonOrigen.getClientRects().length > 0;
-        (volverAlOrigen ? botonOrigen : botonGuia).focus({ preventScroll: true });
+        if (proximaAccion) {
+            const accion = proximaAccion;
+            proximaAccion = null;
+            realizarAccion(accion);
+            return;
+        }
+        (estaVisible(botonOrigen) ? botonOrigen : botonGuia).focus({ preventScroll: true });
     });
     document.getElementById('guia-omitir').addEventListener('click', () => {
         bienvenida.hidden = true;

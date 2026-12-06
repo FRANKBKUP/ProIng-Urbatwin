@@ -24,6 +24,7 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
     let solicitud = null;
     let solicitudProvincia = null;
     let ambitoProvincia = null;
+    let ambitoDistrito = null;
     let moverAlCargarLimites = true;
     let claveAnterior = '';
     let zonaResaltada;
@@ -86,7 +87,17 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
 
     cargarProvincias();
     actualizar(true);
-    return { encuadrar, fijar };
+    return { encuadrar, fijar, enfocarDistrito, regionEn };
+
+    function regionEn(punto) {
+        return mapa.queryRenderedFeatures(punto, { layers: ['atlas-region-sensor'] })[0]?.properties.codigo;
+    }
+
+    function enfocarDistrito(datos) {
+        solicitudProvincia?.abort();
+        ambitoDistrito = datos;
+        encuadrar();
+    }
 
     function mostrarLectura() {
         lecturaPendiente = 0;
@@ -238,6 +249,7 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
     function cargarProvincias() {
         solicitudProvincia?.abort();
         ambitoProvincia = null;
+        ambitoDistrito = null;
         const disponibles = provincias.filter(item => item.departamento === region.value);
         provincia.replaceChildren(new Option(region.value ? 'Todas las provincias' : 'Elige un departamento', ''));
         for (const item of disponibles) provincia.add(new Option(item.nombre, item.codigo));
@@ -247,6 +259,7 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
     async function elegirProvincia() {
         solicitudProvincia?.abort();
         ambitoProvincia = null;
+        ambitoDistrito = null;
         const codigo = provincia.value;
         if (!codigo) {
             encuadrar();
@@ -273,10 +286,11 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
         const padding = tiempo.hidden ? 48 : matchMedia('(max-width: 520px)').matches
             ? { top: 48, right: 24, bottom: Math.min(alto * .55, tiempo.offsetHeight + 30), left: 24 }
             : { top: 48, right: Math.min(ancho * .46, tiempo.offsetWidth + 30), bottom: 48, left: 36 };
-        if (ambitoProvincia) {
-            resaltar(ambitoProvincia.geometria);
-            if (mover) mapa.fitBounds(ambitoProvincia.limites, { padding, duration: reducir.matches ? 0 : 450, maxZoom: 11 });
-            avisar('Provincia de ' + ambitoProvincia.nombre + ' · límites de referencia');
+        const seleccion = ambitoDistrito ?? ambitoProvincia;
+        if (seleccion) {
+            resaltar(seleccion.geometria);
+            if (mover) mapa.fitBounds(seleccion.limites, { padding, duration: reducir.matches ? 0 : 450, maxZoom: ambitoDistrito ? 14 : 11 });
+            avisar((ambitoDistrito ? 'Distrito de ' : 'Provincia de ') + seleccion.nombre + ' · límites de referencia');
             return;
         }
         const distrito = limites.find(item => item.properties.codigo === region.value);

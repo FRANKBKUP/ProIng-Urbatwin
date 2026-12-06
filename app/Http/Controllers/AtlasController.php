@@ -32,6 +32,13 @@ class AtlasController extends Controller
         return response()->json($this->atlas->provincia($provincia))->setPrivate()->setMaxAge(900);
     }
 
+    public function distritos(): JsonResponse
+    {
+        return response()->json([
+            'distritos' => $this->atlas->distritos(),
+        ])->setPrivate()->setMaxAge(900);
+    }
+
     public function distrito(string $ubigeo): JsonResponse
     {
         return response()->json($this->atlas->distrito($ubigeo));

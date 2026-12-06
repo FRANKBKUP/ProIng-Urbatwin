@@ -1,0 +1,27 @@
+
+#geo-lluvia-acumulados,
+#geo-lluvia-tormenta { margin-block: .75rem; color: var(--atlas-tinta); }
+#geo-lluvia-acumulados h3,
+#geo-lluvia-tormenta h3 { margin: 0 0 .55rem; font-size: .98rem; }
+#geo-lluvia-acumulados p,
+#geo-lluvia-tormenta p { margin: .35rem 0; color: var(--atlas-suave); font-size: .82rem; line-height: 1.5; }
+.geo-horaria-tarjetas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.geo-horaria-tarjetas:empty { display: none; }
+.geo-horaria-tarjetas article, .geo-horaria-estacion, #geo-lluvia-tormenta {
+    display: grid; align-content: start; gap: .27rem; padding: .7rem .8rem;
+    border: 1px solid var(--atlas-borde); border-radius: .65rem; background: var(--atlas-destacado);
+}
+#geo-lluvia-tormenta[hidden] { display: none; }
+.geo-horaria-tarjetas span { font-size: .79rem; font-weight: 690; }
+.geo-horaria-tarjetas strong, .geo-horaria-estacion strong {
+    color: var(--atlas-acento); font-size: 1.3rem; line-height: 1.2; font-variant-numeric: tabular-nums;
+}
+.geo-horaria-tarjetas small, #geo-lluvia-tormenta small { font-size: .77rem; color: var(--atlas-suave); }
+.geo-horaria-estacion { margin-top: .55rem; border-inline-start: 3px solid var(--atlas-acento); }
+.geo-horaria-estacion a { font-size: .8rem; }
+#geo-lluvia-tormenta.geo-horaria-con-tormenta { border-inline-start: 4px solid #ce8922; }
+.geo-horaria-detalle { border: 1px solid var(--atlas-borde); border-radius: .58rem; padding: .6rem .8rem; }
+.geo-horaria-detalle summary { cursor: pointer; font-weight: 690; color: var(--atlas-tinta); }
+@media (max-width: 375px) {
+    .geo-horaria-tarjetas { grid-template-columns: 1fr; }
+}

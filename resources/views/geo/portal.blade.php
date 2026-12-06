@@ -19,12 +19,26 @@
     <div class="geo-workspace" id="visor-geo" data-vista="{{ $vistaAtlas }}" data-modo="{{ $vistaAtlas === 'huella' ? 'huella' : 'atlas' }}"
         data-limites="{{ route('geo.atlas.limites') }}" data-teselas="{{ url('/api/geo/atlas') }}"
         data-ficha="{{ route('geo.atlas.ficha') }}" data-lluvia="{{ route('geo.lluvia', ['producto' => '__producto__', 'codigo' => '__codigo__']) }}"
-        data-actualidad="{{ route('geo.actualidad') }}" data-distrito="{{ route('geo.atlas.distrito', ['ubigeo' => '__codigo__']) }}"
-        data-huella="{{ asset('piura-huella-2017.geojson') }}" data-titicaca="{{ asset('lago-titicaca.geojson') }}" data-img="{{ asset('img') }}"
+        data-distritos="{{ route('geo.atlas.distritos') }}" data-actualidad="{{ route('geo.actualidad') }}" data-distrito="{{ route('geo.atlas.distrito', ['ubigeo' => '__codigo__']) }}"
+        data-huella="{{ asset('piura-huella-2017.geojson') }}" data-titicaca="{{ asset('lago-titicaca.geojson') }}" data-img="{{ asset('img') }}" data-depresiones="{{ asset('img/piura-depresiones.webp') }}"
         data-provincia="{{ route('geo.atlas.provincia', ['provincia' => '__codigo__']) }}" data-equipo="{{ route('geo.atlas.equipo') }}"
         data-perfiles="{{ route('geo.perfil.mapa') }}" data-pronostico="{{ url('/api/geo/pronostico') }}"
         data-lugares="{{ route('geo.lugares.mapa') }}" data-guardar="{{ route('geo.lugares.guardar') }}"
         data-lugar="{{ $lugar }}" data-grupo="{{ $grupo }}" data-satelite="{{ config('territorio.satelite_academico') ? '1' : '0' }}">
+        <section class="geo-piura-resumen" aria-labelledby="geo-piura-titulo">
+            <div class="geo-piura-ciudad">
+                <h2 id="geo-piura-titulo">Piura y Castilla</h2>
+                <p>Consulta cuánto llovió y dónde se puede acumular el agua.</p>
+            </div>
+            <button class="geo-piura-medicion" type="button" id="geo-piura-medicion" disabled>
+                <span class="geo-piura-medicion-valor">143 <small>mm</small></span>
+                <span><strong>Estación Miraflores · SENAMHI</strong><small>Medición de 24 h · 26–27 nov. 2026</small></span>
+            </button>
+            <div class="geo-piura-acciones">
+                <button type="button" class="btn-sec" id="geo-lluvia-acumulada-abrir" aria-haspopup="dialog">Lluvia acumulada</button>
+                <button type="button" class="btn" id="geo-aniegos-abrir" aria-controls="geo-aniegos-panel" aria-expanded="false" disabled>Aniegos y accesos</button>
+            </div>
+        </section>
         <nav class="geo-rutas" aria-label="Acciones principales del visor">
             <button class="btn-sec" type="button" data-observatorio="actualidad" aria-pressed="true" aria-controls="geo-panel-lectura" aria-labelledby="geo-accion-actualidad" aria-describedby="geo-ayuda-actualidad">
                 <span class="geo-ruta-icono"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/></svg></span>
@@ -155,6 +169,42 @@
                     <button type="button" class="btn-sec" id="geo-cerrar-panel">Cerrar panel</button>
                 </div>
             </div>
+            <section class="geo-aniegos-panel" id="geo-aniegos-panel" aria-labelledby="geo-aniegos-titulo" hidden>
+                <header class="geo-aniegos-cabecera">
+                    <div><p>Piura · Castilla</p><h3 id="geo-aniegos-titulo" tabindex="-1">Aniegos y accesos</h3></div>
+                    <button type="button" id="geo-aniegos-cerrar" class="btn-sec">Cerrar</button>
+                </header>
+                <label for="geo-aniegos-sector">Punto crítico municipal
+                    <select id="geo-aniegos-sector"><option value="">Piura y Castilla</option></select>
+                </label>
+                <div class="geo-aniegos-capas">
+                    <label class="geo-check"><input type="checkbox" id="geo-aniegos-relieve" checked> Depresiones del terreno</label>
+                    <label class="geo-check"><input type="checkbox" id="geo-aniegos-puntos" checked> Puntos críticos oficiales</label>
+                </div>
+                <div id="geo-aniegos-leyenda" class="geo-aniegos-leyenda">
+                    <h4>Desnivel estimado hasta la salida natural</h4>
+                    <ul>
+                        <li><i style="--muestra:#57b7d2"></i>0,8 a &lt;2 m</li>
+                        <li><i style="--muestra:#1673b2"></i>2 a &lt;4 m</li>
+                        <li><i style="--muestra:#3e3c90"></i>4 m o más</li>
+                    </ul>
+                    <p>Cálculo de depresiones con elevación Mapterhorn, a unos 38 m por celda. La presencia y profundidad del agua dependen de la lluvia, los drenes y el bombeo.</p>
+                    <a href="https://mapterhorn.com/attribution/" target="_blank" rel="noopener noreferrer">Fuente del relieve</a>
+                </div>
+                <p id="geo-aniegos-estado" role="status"></p>
+                <article class="geo-aniegos-evidencia">
+                    <h4>Miraflores, Irazola y la UNP</h4>
+                    <p>El plan municipal identifica el cruce de Cáceres con Irazola. Contraloría documentó deficiencias de drenaje en el campus de la UNP.</p>
+                    <a href="https://sigrid.cenepred.gob.pe/sigridv3/storage/biblioteca/17408_plan-de-prevencion-y-reduccion-del-riesgo-de-desastres-frente-a-peligros-de-origen-natural-2023-2030.pdf#page=120" target="_blank" rel="noopener noreferrer">Mapa municipal de cuencas ciegas</a>
+                    <a href="https://apps8.contraloria.gob.pe/SPIC/srvDownload/ViewPDF?CRES_CODIGO=2026CSI020300014&amp;TIPOARCHIVO=ADJUNTO#page=24" target="_blank" rel="noopener noreferrer">Informe de Contraloría</a>
+                </article>
+                <article class="geo-aniegos-evidencia">
+                    <h4>Estado de las vías</h4>
+                    <p>En Irazola hubo aniegos reportados el 4 de diciembre. Confirma el paso de las vías con la autoridad antes de salir.</p>
+                    <a href="https://www.expreso.com.pe/actualidad/piura-vuelve-a-inundarse-por-lluvias-extremas-el-agua-llega-hasta-la-cintura-y-desata-nueva-emergencia-fenomeno-el-nino-2026-noticia/1337389/" target="_blank" rel="noopener noreferrer">Ver reporte de Irazola</a>
+                    <button class="btn-sec" type="button" id="geo-aniegos-vias">Ver vías reportadas sin pase</button>
+                </article>
+            </section>
             <div class="geo-region-reportes">
                 <label for="geo-region">Región
                     <select id="geo-region">
@@ -168,6 +218,35 @@
                     <button class="btn-sec" id="geo-ir-piura" type="button">Ver Piura</button>
                 @endif
             </div>
+            <details class="geo-detalle geo-navegacion">
+                <summary>Buscar ubicaciones y coordenadas</summary>
+                <div class="geo-localizar">
+                    <label for="geo-buscar-ambito">Buscar región, provincia o distrito</label>
+                    <input type="search" id="geo-buscar-ambito" placeholder="Ej. Catacaos, Sullana o Piura" autocomplete="off" aria-controls="geo-sugerencias">
+                    <ul id="geo-sugerencias" class="geo-sugerencias" hidden></ul>
+                </div>
+                <div class="geo-coords">
+                    <label for="geo-provincia">Provincia
+                        <select id="geo-provincia" disabled><option value="">Elige un departamento</option></select>
+                    </label>
+                </div>
+                <label for="geo-distrito">Distrito
+                    <select id="geo-distrito" disabled><option value="">Elige una región</option></select>
+                </label>
+                <p id="geo-navegacion-estado" role="status" hidden></p>
+                <form id="geo-form" class="geo-form" autocomplete="off">
+                    <p id="geo-instruccion">Usa un punto del mapa o ingresa coordenadas para centrar y consultar la capa activa.</p>
+                    <div class="geo-coords">
+                        <label>Longitud <input id="geo-lon" type="number" step="any" required min="-180" max="180" placeholder="-80.63"></label>
+                        <label>Latitud <input id="geo-lat" type="number" step="any" required min="-90" max="90" placeholder="-5.19"></label>
+                    </div>
+                    <div class="geo-acciones">
+                        <button type="submit" class="btn" id="geo-consultar">Centrar y consultar</button>
+                        <button type="button" class="btn-sec" id="geo-ubicacion" hidden>Mi ubicación</button>
+                    </div>
+                </form>
+                <div class="geo-result" id="geo-resultado" role="status" aria-live="polite" hidden></div>
+            </details>
             @include('geo.observatorio')
             <details class="geo-detalle geo-capas">
             <summary>Capas de referencia</summary>
@@ -197,32 +276,6 @@
                 </div>
                 <a id="geo-atlas-fuente" href="#" target="_blank" rel="noopener noreferrer" hidden>Consultar fuente</a>
             </div>
-            </details>
-            <details class="geo-detalle geo-navegacion">
-                <summary>Buscar ubicaciones y coordenadas</summary>
-                <div class="geo-localizar">
-                    <label for="geo-buscar-ambito">Buscar región o provincia</label>
-                    <input type="search" id="geo-buscar-ambito" placeholder="Ej. Piura o Sullana" autocomplete="off" aria-controls="geo-sugerencias">
-                    <ul id="geo-sugerencias" class="geo-sugerencias" hidden></ul>
-                </div>
-                <div class="geo-coords">
-                    <label for="geo-provincia">Provincia
-                        <select id="geo-provincia" disabled><option value="">Elige un departamento</option></select>
-                    </label>
-                </div>
-                <p id="geo-navegacion-estado" role="status" hidden></p>
-                <form id="geo-form" class="geo-form" autocomplete="off">
-                    <p id="geo-instruccion">Usa un punto del mapa o ingresa coordenadas para centrar y consultar la capa activa.</p>
-                    <div class="geo-coords">
-                        <label>Longitud <input id="geo-lon" type="number" step="any" required min="-180" max="180" placeholder="-80.63"></label>
-                        <label>Latitud <input id="geo-lat" type="number" step="any" required min="-90" max="90" placeholder="-5.19"></label>
-                    </div>
-                    <div class="geo-acciones">
-                        <button type="submit" class="btn" id="geo-consultar">Centrar y consultar</button>
-                        <button type="button" class="btn-sec" id="geo-ubicacion" hidden>Mi ubicación</button>
-                    </div>
-                </form>
-                <div class="geo-result" id="geo-resultado" role="status" aria-live="polite" hidden></div>
             </details>
             <div class="geo-detalle">
                 <button type="button" class="btn-sec" id="geo-abrir-ficha" aria-haspopup="dialog">Abrir ficha y gráficos</button>
@@ -307,6 +360,8 @@
             <select id="geo-lluvia-punto"></select>
         </label>
         <section id="geo-lluvia-tramos" aria-label="Precipitación prevista por tramo" hidden></section>
+        <section id="geo-lluvia-acumulados" hidden></section>
+        <section id="geo-lluvia-tormenta" hidden></section>
         <div id="geo-lluvia-grafico"></div>
         <footer id="geo-lluvia-fuentes"></footer>
     </dialog>

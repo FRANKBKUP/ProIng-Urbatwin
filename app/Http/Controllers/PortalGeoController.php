@@ -49,9 +49,16 @@ class PortalGeoController extends Controller
         return response()->json($this->capas->mapa($capa))->header('Cache-Control', 'private, no-store');
     }
 
-    public function actualidad(ReportesCoen $reportes): JsonResponse
+    public function actualidad(Request $request, ReportesCoen $reportes): JsonResponse
     {
-        return response()->json($reportes->consultar());
+        $filtros = $request->validate([
+            'region' => ['nullable', 'regex:/^PE-[A-Z]{3}\*?$/'],
+            'provincia' => ['nullable', 'regex:/^[A-Z0-9]{1,40}$/'],
+            'distrito' => ['nullable', 'regex:/^[0-9]{6}$/'],
+        ]);
+
+        return response()->json($filtros === [] ? $reportes->consultar() : $reportes->consultarTerritorio($filtros))
+            ->setPrivate()->setMaxAge(120);
     }
 
     public function consultar(Request $request, int $capa): JsonResponse
