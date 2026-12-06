@@ -18,7 +18,11 @@ class PortalGeoController extends Controller
 
     public function index(Request $request, EspaciosCiudadanos $espacios, AtlasTerritorial $atlas): View
     {
-        $grupos = $espacios->grupos($request->user()->id)->orderBy('g.nombre')->get()->keyBy('id');
+        $usuario = $request->user();
+        $visorConCuenta = $this->puedePersonalizar($request);
+        abort_if(! $visorConCuenta && $request->hasAny(['grupo', 'lugar']), 404);
+
+        $grupos = $visorConCuenta ? $espacios->grupos($usuario->id)->orderBy('g.nombre')->get()->keyBy('id') : collect();
         $grupo = $request->query('grupo');
         if ($grupo !== null) {
             abort_unless(is_string($grupo) && $grupos->has($grupo), 404);
@@ -32,7 +36,8 @@ class PortalGeoController extends Controller
         }
 
         return view('geo.portal', [
-            'capas' => $this->capas->ciudadanas()->orderByDesc('i.fecha_dato')->orderBy('c.id')->get(),
+            'capas' => $this->capas->ciudadanas(soloObservadas: ! $visorConCuenta)->orderByDesc('i.fecha_dato')->orderBy('c.id')->get(),
+            'visorConCuenta' => $visorConCuenta,
             'seleccion' => $request->integer('capa'),
             'grupos' => $grupos,
             'grupo' => $grupo,
@@ -44,9 +49,10 @@ class PortalGeoController extends Controller
         ]);
     }
 
-    public function capa(int $capa): JsonResponse
+    public function capa(Request $request, int $capa): JsonResponse
     {
-        return response()->json($this->capas->mapa($capa))->header('Cache-Control', 'private, no-store');
+        return response()->json($this->capas->mapa($capa, soloObservadas: ! $this->puedePersonalizar($request)))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function actualidad(Request $request, ReportesCoen $reportes): JsonResponse
@@ -71,7 +77,8 @@ class PortalGeoController extends Controller
 
         try {
             $resultado = $this->capas->consultar(
-                $capa, (int) $datos['version_id'], (float) $datos['longitud'], (float) $datos['latitud']
+                $capa, (int) $datos['version_id'], (float) $datos['longitud'], (float) $datos['latitud'],
+                soloObservadas: ! $this->puedePersonalizar($request)
             );
         } catch (QueryException) {
             // Una excepción SQL contiene parámetros enlazados, aquí coordenadas privadas.
@@ -79,5 +86,10 @@ class PortalGeoController extends Controller
         }
 
         return response()->json($resultado)->header('Cache-Control', 'no-store');
+    }
+
+    private function puedePersonalizar(Request $request): bool
+    {
+        return $request->user()?->tieneRol('Consulta', 'Analista', 'Administrador') ?? false;
     }
 }

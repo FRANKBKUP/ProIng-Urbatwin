@@ -88,7 +88,7 @@ class AtlasTerritorialTest extends TestCaseConBD
         $this->get('/api/geo/atlas/riesgo-validacion/5/8/16.pbf')->assertOk();
     }
 
-    public function test_el_catalogo_distrital_devuelve_un_punto_interior_y_la_provincia_para_cuentas_activas(): void
+    public function test_el_catalogo_distrital_publico_devuelve_un_punto_interior_y_la_provincia(): void
     {
         $this->region();
         DB::insert(<<<'SQL'
@@ -107,8 +107,7 @@ class AtlasTerritorialTest extends TestCaseConBD
             SQL);
 
         $ruta = '/api/geo/atlas/distritos';
-        $this->getJson($ruta)->assertUnauthorized();
-        $this->actingAs($this->usuario('Consulta'))->getJson($ruta)->assertOk()
+        $this->getJson($ruta)->assertOk()
             ->assertJsonCount(1, 'distritos')
             ->assertJsonPath('distritos.0.ubigeo', '200199')
             ->assertJsonPath('distritos.0.provinciaCodigo', 'PIU01')
@@ -118,7 +117,7 @@ class AtlasTerritorialTest extends TestCaseConBD
             ->assertJsonPath('distritos.0.lat', -5.4);
     }
 
-    public function test_encuadra_una_provincia_consultada_por_una_cuenta_activa(): void
+    public function test_encuadra_una_provincia_en_el_visor_publico(): void
     {
         $this->region();
         DB::insert(<<<'SQL'
@@ -127,8 +126,7 @@ class AtlasTerritorialTest extends TestCaseConBD
             SQL);
 
         $url = '/api/geo/atlas/provincias/PIU01';
-        $this->getJson($url)->assertUnauthorized();
-        $this->actingAs($this->usuario('Consulta'))->getJson($url)->assertOk()
+        $this->getJson($url)->assertOk()
             ->assertHeader('Cache-Control', 'max-age=900, private')
             ->assertJsonPath('departamento', 'PE-PIU')->assertJsonPath('geometria.type', 'MultiPolygon')
             ->assertJsonPath('limites', [[-80.9, -5.6], [-80.4, -5.2]]);
@@ -205,8 +203,7 @@ class AtlasTerritorialTest extends TestCaseConBD
             'daily' => ['time' => [...$fechas, '2025-01-01'], 'precipitation_sum' => [...array_fill(0, 366, 1.5), 0]],
         ])]);
         $url = '/api/geo/lluvia/historico/PE-PIU';
-        $this->getJson($url)->assertUnauthorized();
-        $this->actingAs($this->usuario('Consulta'))->getJson($url)->assertOk()
+        $this->getJson($url)->assertOk()
             ->assertJsonPath('disponible', true)->assertJsonCount(10, 'anios')
             ->assertJsonPath('anios.8.anio', 2024)->assertJsonPath('anios.8.mm', 549)
             ->assertJsonPath('anios.9.mm', null)->assertJsonPath('anios.9.dias', 1);

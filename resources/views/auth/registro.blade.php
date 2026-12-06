@@ -4,7 +4,11 @@
 @section('formulario')
     <form class="formulario" method="post" action="{{ route('registro') }}">
         @csrf
+        @if($continuar)
+            <input type="hidden" name="continuar" value="{{ $continuar }}">
+        @endif
         <h2>Crear cuenta ciudadana</h2>
+        <p class="territorio-auth-intro">Guarda ubicaciones privadas y ayuda a tu comunidad reportando vías interrumpidas.</p>
         <label for="nombre">Nombre</label>
         <input id="nombre" name="nombre" maxlength="100" value="{{ old('nombre') }}" autocomplete="name" required autofocus>
         <label for="email">Correo electrónico</label>
@@ -16,5 +20,8 @@
         <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required>
         <button class="btn btn-bloque" type="submit">Crear cuenta</button>
     </form>
-    <p>¿Ya tienes cuenta? <a href="{{ route('login') }}">Inicia sesión</a>.</p>
+    <div class="territorio-auth-alternativa">
+        <span>¿Ya tienes cuenta?</span>
+        <a class="btn-sec" href="{{ route('login', $continuar ? ['continuar' => $continuar] : []) }}">Iniciar sesión</a>
+    </div>
 @endsection

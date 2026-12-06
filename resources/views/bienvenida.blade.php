@@ -31,7 +31,7 @@
                 <h1 id="titulo-bienvenida">Lluvia y riesgo, en el mapa</h1>
                 <p>Ubica tu distrito y explora escenarios oficiales de riesgo, registros de lluvia y las huellas de las inundaciones de 2017. UrbanTwin reúne estas fuentes para apoyar la consulta y el análisis preventivo.</p>
                 <a class="bienvenida-boton bienvenida-boton-principal" href="{{ route('geo.portal') }}">Entrar al visor <span aria-hidden="true">↗</span></a>
-                @guest <p class="bienvenida-aviso">Inicia sesión o crea una cuenta ciudadana para consultar el visor y guardar tus lugares.</p> @endguest
+                @guest <p class="bienvenida-aviso">El visor es público. Crea una cuenta para reportar incidentes y guardar tus lugares.</p> @endguest
             </div>
             <figure class="bienvenida-imagen">
                 <img src="{{ asset('img/piura-modis-2017.jpg') }}" fetchpriority="high" alt="Vista de la costa de Piura captada el 23 de marzo de 2017, con áreas inundadas al sur del río Piura">
@@ -53,7 +53,7 @@
                     <article>
                         <span class="bienvenida-icono"><x-icono n="escenarios"/></span>
                         <h3>Lluvia histórica y pronóstico</h3>
-                        <p>Consulta la precipitación estimada de marzo de 2017 y el pronóstico de los próximos tres días para un punto por departamento.</p>
+                        <p>Consulta lluvia medida y estimada, acumulados recientes y el pronóstico local de 24 horas.</p>
                     </article>
                     <article>
                         <span class="bienvenida-icono"><x-icono n="usuarios"/></span>

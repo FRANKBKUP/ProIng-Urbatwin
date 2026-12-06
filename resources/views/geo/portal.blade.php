@@ -16,14 +16,24 @@
 @endpush
 
 @section('contenido')
-    <div class="geo-workspace" id="visor-geo" data-vista="{{ $vistaAtlas }}" data-modo="{{ $vistaAtlas === 'huella' ? 'huella' : 'atlas' }}"
+    <div class="geo-workspace" id="visor-geo" data-visitante="{{ $visorConCuenta ? '0' : '1' }}" data-vista="{{ $vistaAtlas }}" data-modo="{{ $vistaAtlas === 'huella' ? 'huella' : 'atlas' }}"
         data-limites="{{ route('geo.atlas.limites') }}" data-teselas="{{ url('/api/geo/atlas') }}"
         data-ficha="{{ route('geo.atlas.ficha') }}" data-lluvia="{{ route('geo.lluvia', ['producto' => '__producto__', 'codigo' => '__codigo__']) }}"
         data-distritos="{{ route('geo.atlas.distritos') }}" data-actualidad="{{ route('geo.actualidad') }}" data-distrito="{{ route('geo.atlas.distrito', ['ubigeo' => '__codigo__']) }}"
         data-huella="{{ asset('piura-huella-2017.geojson') }}" data-titicaca="{{ asset('lago-titicaca.geojson') }}" data-img="{{ asset('img') }}" data-depresiones="{{ asset('img/piura-depresiones.webp') }}"
-        data-provincia="{{ route('geo.atlas.provincia', ['provincia' => '__codigo__']) }}" data-equipo="{{ route('geo.atlas.equipo') }}"
-        data-perfiles="{{ route('geo.perfil.mapa') }}" data-pronostico="{{ url('/api/geo/pronostico') }}"
-        data-lugares="{{ route('geo.lugares.mapa') }}" data-guardar="{{ route('geo.lugares.guardar') }}"
+        data-provincia="{{ route('geo.atlas.provincia', ['provincia' => '__codigo__']) }}" data-pronostico="{{ url('/api/geo/pronostico') }}"
+        @if($visorConCuenta)
+            data-equipo="{{ route('geo.atlas.equipo') }}" data-perfiles="{{ route('geo.perfil.mapa') }}"
+            data-lugares="{{ route('geo.lugares.mapa') }}" data-guardar="{{ route('geo.lugares.guardar') }}"
+        @endif
+        data-vias-url="{{ route('geo.vias.mapa') }}"
+        @if($visorConCuenta)
+            data-mi-zona="{{ route('geo.mi-zona.mostrar') }}"
+            @if(auth()->user()->tieneRol('Administrador', 'Analista'))
+                data-vias-revision="{{ route('geo.vias.revision') }}"
+                data-vias-resolver="{{ route('geo.vias.resolver', ['reporte' => '__reporte__']) }}"
+            @endif
+        @endif
         data-lugar="{{ $lugar }}" data-grupo="{{ $grupo }}" data-satelite="{{ config('territorio.satelite_academico') ? '1' : '0' }}">
         <section class="geo-piura-resumen" aria-labelledby="geo-piura-titulo">
             <div class="geo-piura-ciudad">
@@ -57,6 +67,7 @@
                 <span><strong id="geo-accion-pronostico">Pronóstico 24 h</strong><small id="geo-ayuda-pronostico">Elige una localidad</small></span>
             </button>
         </nav>
+        @include('geo.ciudadania')
         <section class="geo-viewport" aria-label="Mapa interactivo">
             <div class="geo-map" id="mapa-geo"></div>
             <div class="geo-mapa-barra" aria-label="Herramientas principales">
@@ -89,6 +100,17 @@
             <p id="geo-ambito-reporte" class="geo-ambito-reporte" role="status" hidden></p>
             <p id="geo-regiones-reportes" class="geo-regiones-reportes" hidden><i aria-hidden="true"></i> Regiones con reportes</p>
             <button type="button" class="btn geo-boton-punto" id="geo-ver-punto" aria-haspopup="dialog" hidden>Ver ficha del punto</button>
+            <div class="geo-civico-mapa" id="geo-ciudadania-mapa" hidden>
+                <p id="geo-ciudadania-instruccion" role="status"></p>
+                <button class="btn-sec" type="button" id="geo-ciudadania-deshacer">Deshacer punto</button>
+                <button class="btn-sec" type="button" id="geo-ciudadania-cancelar">Cancelar selección</button>
+                <button class="btn" type="button" id="geo-ciudadania-terminar">Usar ubicación</button>
+            </div>
+            <aside id="geo-zona-mapa-nota" class="geo-zona-mapa-nota" hidden>
+                <p id="geo-zona-mapa-texto"></p>
+                <p id="geo-zona-mapa-quebradas" hidden>Ámbar · sectores con aviso de quebradas</p>
+                <button type="button" class="btn-sec" id="geo-zona-ocultar-mapa">Ocultar mi zona</button>
+            </aside>
             <p id="geo-medida" class="geo-medida" role="status" hidden></p>
             <div class="geo-legend geo-legend-huella" aria-label="Leyenda de huellas">
                 <span><i class="geo-muestra peligro"></i><span id="geo-leyenda-peligro">Huella de inundación</span></span>
@@ -205,6 +227,7 @@
                     <button class="btn-sec" type="button" id="geo-aniegos-vias">Ver vías reportadas sin pase</button>
                 </article>
             </section>
+            @include('geo.vias')
             <div class="geo-region-reportes">
                 <label for="geo-region">Región
                     <select id="geo-region">
@@ -280,6 +303,7 @@
             <div class="geo-detalle">
                 <button type="button" class="btn-sec" id="geo-abrir-ficha" aria-haspopup="dialog">Abrir ficha y gráficos</button>
             </div>
+            @if($visorConCuenta)
             <details class="geo-detalle geo-personas">
                 <summary>Personas en el mapa</summary>
                 <label for="geo-persona">Equipo del proyecto</label>
@@ -288,6 +312,7 @@
                 <label class="geo-check atlas-profiles-switch"><input type="checkbox" id="geo-perfiles"> Mostrar perfiles que comparten su región</label>
                 <p id="geo-persona-estado" role="status">Los iconos del equipo señalan ciudades de referencia.</p>
             </details>
+            @endif
             <div class="atlas-archivos">
               <h3 id="titulo-consulta">Huellas históricas de Piura</h3>
             <label for="geo-capa">Observación de inundación</label>
@@ -322,6 +347,7 @@
             </details>
             </div>
 
+            @if($visorConCuenta)
             <details class="geo-detalle" @if($grupo || $lugar) open @endif>
                 <summary>Lugares en el mapa</summary>
                 <label for="geo-grupo">Mostrar ubicaciones</label>
@@ -346,8 +372,10 @@
                     <p id="geo-lugar-estado" role="status"></p>
                 </form>
             </details>
+            @endif
         </aside>
     @include('geo.exploracion')
+    @include('geo.civico-dialogos')
     <dialog id="geo-lluvia-dialogo" class="atlas-dialogo geo-lluvia-dialogo" aria-labelledby="geo-lluvia-dialogo-titulo">
         <header>
             <div><h2 id="geo-lluvia-dialogo-titulo">Datos de lluvia</h2><p id="geo-lluvia-dialogo-periodo"></p></div>

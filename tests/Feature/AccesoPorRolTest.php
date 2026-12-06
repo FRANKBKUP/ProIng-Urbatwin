@@ -23,6 +23,20 @@ class AccesoPorRolTest extends TestCaseConBD
         $this->assertAuthenticatedAs($u);
     }
 
+    public function test_login_continua_una_accion_ciudadana_y_descarta_destinos_arbitrarios(): void
+    {
+        $usuario = $this->usuario('Consulta');
+        $credenciales = ['email' => $usuario->email, 'password' => 'Clave12345!'];
+
+        $this->get('/login?continuar=reportar')->assertOk()->assertViewHas('continuar', 'reportar')
+            ->assertSee('registro?continuar=reportar', false);
+        $this->post('/login', $credenciales + ['continuar' => 'reportar'])->assertRedirect('/visor?accion=reportar');
+        $this->post('/logout')->assertRedirect('/login');
+        $this->withSession(['url.intended' => '/perfil'])
+            ->post('/login', $credenciales + ['continuar' => 'https://example.test'])
+            ->assertRedirect('/perfil');
+    }
+
     public function test_contrasena_incorrecta_no_entra(): void
     {
         $u = $this->usuario('Analista');

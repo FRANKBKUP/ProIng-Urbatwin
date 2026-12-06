@@ -77,6 +77,12 @@ class TerritorioCiudadanoTest extends TestCaseConBD
         $this->get('/panel')->assertOk()->assertSee('Observación publicada')->assertDontSee('Escenario de laboratorio');
         $this->getJson('/api/geo/capas/'.$ids['simulado'])->assertNotFound();
         $this->getJson('/api/geo/capas/'.$ids['observado'])->assertOk()->assertJsonPath('capa.origen', 'observado');
+
+        config()->set('territorio.mostrar_simulaciones', true);
+        $this->post('/logout')->assertRedirect('/login');
+        $this->get('/visor')->assertOk()->assertSee('Observación publicada')->assertDontSee('Escenario de laboratorio');
+        $this->getJson('/api/geo/capas/'.$ids['observado'])->assertOk()->assertJsonPath('capa.origen', 'observado');
+        $this->getJson('/api/geo/capas/'.$ids['simulado'])->assertNotFound();
     }
 
     public function test_los_lugares_privados_solo_aparecen_en_la_cuenta_de_su_propietario(): void

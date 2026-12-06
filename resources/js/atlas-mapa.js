@@ -66,7 +66,7 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
         cargarPerfiles();
     });
     provincia.addEventListener('change', elegirProvincia);
-    perfiles.addEventListener('change', cargarPerfiles);
+    perfiles?.addEventListener('change', cargarPerfiles);
 
     mapa.on('mousemove', evento => {
         if (mapa.isMoving() || el('medir').getAttribute('aria-pressed') === 'true') {
@@ -316,7 +316,7 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
         solicitud?.abort();
         for (const avatar of avatares) avatar.remove();
         avatares = [];
-        if (!perfiles.checked) return;
+        if (!perfiles?.checked) return;
         const control = new AbortController();
         solicitud = control;
         const url = new URL(visor.dataset.perfiles);

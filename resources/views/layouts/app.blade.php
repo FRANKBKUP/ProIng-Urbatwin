@@ -35,78 +35,94 @@
             </div>
         </div>
 
-        @if(\Illuminate\Support\Facades\Route::has('geo.portal'))
-            <a class="enlace" href="{{ route('geo.dashboard') }}" @if(request()->routeIs('geo.dashboard')) aria-current="page" @endif>
-                <x-icono n="zonas"/> <span class="enlace-texto">Panel territorial</span>
-            </a>
+        @if(Route::has('geo.portal'))
             <a class="enlace" href="{{ route('geo.portal') }}" @if(request()->routeIs('geo.portal')) aria-current="page" @endif>
                 <x-icono n="mapa"/> <span class="enlace-texto">Visor ciudadano</span>
             </a>
-            <a class="enlace" href="{{ route('geo.lugares.index') }}" @if(request()->routeIs('geo.lugares.*')) aria-current="page" @endif>
-                <x-icono n="usuarios"/> <span class="enlace-texto">Lugares y grupos</span>
-            </a>
-            <a class="enlace" href="{{ route('geo.perfil.mostrar') }}" @if(request()->routeIs('geo.perfil.*')) aria-current="page" @endif>
-                <x-icono n="usuarios"/> <span class="enlace-texto">Mi perfil</span>
-            </a>
-            @if(auth()->user()->tieneRol('Analista', 'Administrador'))
-                <a class="enlace" href="{{ route('geo.reportes.index') }}" @if(request()->routeIs('geo.reportes.*')) aria-current="page" @endif>
-                    <x-icono n="reportes"/> <span class="enlace-texto">Análisis y reportes</span>
-                </a>
-            @endif
-            @if(auth()->user()->tieneRol('Administrador'))
-                <a class="enlace" href="{{ route('geo.catalogo.index') }}" @if(request()->routeIs('geo.catalogo.*')) aria-current="page" @endif>
-                    <x-icono n="infraestructura"/> <span class="enlace-texto">Catálogo geoespacial</span>
-                </a>
-            @endif
         @endif
 
-        @if(! \Illuminate\Support\Facades\Route::has('geo.portal') || config('territorio.mostrar_simulaciones'))
-            <div class="grupo">Simulador académico</div>
-            <a class="enlace" href="{{ route('mapa') }}" @if(request()->routeIs('mapa')) aria-current="page" @endif>
-                <x-icono n="mapa"/> <span class="enlace-texto">Mapa de escenarios</span>
-            </a>
-            <a class="enlace" href="{{ route('reportes.index') }}" @if(request()->routeIs('reportes.*')) aria-current="page" @endif>
-                <x-icono n="reportes"/> <span class="enlace-texto">Reportes</span>
-            </a>
-        @endif
+        @if(auth()->user()?->tieneRol('Consulta', 'Analista', 'Administrador'))
+            @if(\Illuminate\Support\Facades\Route::has('geo.portal'))
+                <a class="enlace" href="{{ route('geo.dashboard') }}" @if(request()->routeIs('geo.dashboard')) aria-current="page" @endif>
+                    <x-icono n="zonas"/> <span class="enlace-texto">Panel territorial</span>
+                </a>
+                <a class="enlace" href="{{ route('geo.lugares.index') }}" @if(request()->routeIs('geo.lugares.*')) aria-current="page" @endif>
+                    <x-icono n="usuarios"/> <span class="enlace-texto">Lugares y grupos</span>
+                </a>
+                <a class="enlace" href="{{ route('geo.perfil.mostrar') }}" @if(request()->routeIs('geo.perfil.*')) aria-current="page" @endif>
+                    <x-icono n="usuarios"/> <span class="enlace-texto">Mi perfil</span>
+                </a>
+                @if(auth()->user()->tieneRol('Analista', 'Administrador'))
+                    <a class="enlace" href="{{ route('geo.reportes.index') }}" @if(request()->routeIs('geo.reportes.*')) aria-current="page" @endif>
+                        <x-icono n="reportes"/> <span class="enlace-texto">Análisis y reportes</span>
+                    </a>
+                @endif
+                @if(auth()->user()->tieneRol('Administrador'))
+                    <a class="enlace" href="{{ route('geo.catalogo.index') }}" @if(request()->routeIs('geo.catalogo.*')) aria-current="page" @endif>
+                        <x-icono n="infraestructura"/> <span class="enlace-texto">Catálogo geoespacial</span>
+                    </a>
+                @endif
+            @endif
 
-        @if(auth()->user()->tieneRol('Administrador'))
-            <div class="grupo">Administración</div>
             @if(! \Illuminate\Support\Facades\Route::has('geo.portal') || config('territorio.mostrar_simulaciones'))
-            <a class="enlace" href="{{ route('admin.zonas.index') }}" @if(request()->routeIs('admin.zonas.*')) aria-current="page" @endif>
-                <x-icono n="zonas"/> <span class="enlace-texto">Zonas</span>
-            </a>
-            <a class="enlace" href="{{ route('admin.escenarios.index') }}" @if(request()->routeIs('admin.escenarios.*')) aria-current="page" @endif>
-                <x-icono n="escenarios"/> <span class="enlace-texto">Escenarios</span>
-            </a>
-            <a class="enlace" href="{{ route('admin.infraestructuras.index') }}" @if(request()->routeIs('admin.infraestructuras.*')) aria-current="page" @endif>
-                <x-icono n="infraestructura"/> <span class="enlace-texto">Infraestructura</span>
-            </a>
-            @endif
-            <a class="enlace" href="{{ route('admin.usuarios.index') }}" @if(request()->routeIs('admin.usuarios.*')) aria-current="page" @endif>
-                <x-icono n="usuarios"/> <span class="enlace-texto">Usuarios</span>
-            </a>
-            @if(Route::has('geo.superusuarios.index'))
-                <a class="enlace" href="{{ route('geo.superusuarios.index') }}" @if(request()->routeIs('geo.superusuarios.*')) aria-current="page" @endif>
-                    <x-icono n="usuarios"/> <span class="enlace-texto">Superusuarios</span>
+                <div class="grupo">Simulador académico</div>
+                <a class="enlace" href="{{ route('mapa') }}" @if(request()->routeIs('mapa')) aria-current="page" @endif>
+                    <x-icono n="mapa"/> <span class="enlace-texto">Mapa de escenarios</span>
+                </a>
+                <a class="enlace" href="{{ route('reportes.index') }}" @if(request()->routeIs('reportes.*')) aria-current="page" @endif>
+                    <x-icono n="reportes"/> <span class="enlace-texto">Reportes</span>
                 </a>
             @endif
-        @endif
 
-        <div class="usuario-pie">
-            <span class="avatar-persona usuario-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr(auth()->user()->nombre, 0, 1)) }}@if(Route::has('geo.perfil.foto'))<img src="{{ route('geo.perfil.foto') }}" alt="" onerror="this.hidden = true">@endif</span>
-            <div class="usuario-datos">
-                <div class="nombre">{{ auth()->user()->nombre }}</div>
-                <div class="rol">{{ auth()->user()->rol->nombre }}</div>
+            @if(auth()->user()->tieneRol('Administrador'))
+                <div class="grupo">Administración</div>
+                @if(! \Illuminate\Support\Facades\Route::has('geo.portal') || config('territorio.mostrar_simulaciones'))
+                <a class="enlace" href="{{ route('admin.zonas.index') }}" @if(request()->routeIs('admin.zonas.*')) aria-current="page" @endif>
+                    <x-icono n="zonas"/> <span class="enlace-texto">Zonas</span>
+                </a>
+                <a class="enlace" href="{{ route('admin.escenarios.index') }}" @if(request()->routeIs('admin.escenarios.*')) aria-current="page" @endif>
+                    <x-icono n="escenarios"/> <span class="enlace-texto">Escenarios</span>
+                </a>
+                <a class="enlace" href="{{ route('admin.infraestructuras.index') }}" @if(request()->routeIs('admin.infraestructuras.*')) aria-current="page" @endif>
+                    <x-icono n="infraestructura"/> <span class="enlace-texto">Infraestructura</span>
+                </a>
+                @endif
+                <a class="enlace" href="{{ route('admin.usuarios.index') }}" @if(request()->routeIs('admin.usuarios.*')) aria-current="page" @endif>
+                    <x-icono n="usuarios"/> <span class="enlace-texto">Usuarios</span>
+                </a>
+                @if(Route::has('geo.superusuarios.index'))
+                    <a class="enlace" href="{{ route('geo.superusuarios.index') }}" @if(request()->routeIs('geo.superusuarios.*')) aria-current="page" @endif>
+                        <x-icono n="usuarios"/> <span class="enlace-texto">Superusuarios</span>
+                    </a>
+                @endif
+            @endif
+
+            <div class="usuario-pie">
+                <span class="avatar-persona usuario-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr(auth()->user()->nombre, 0, 1)) }}@if(Route::has('geo.perfil.foto'))<img src="{{ route('geo.perfil.foto') }}" alt="" onerror="this.hidden = true">@endif</span>
+                <div class="usuario-datos">
+                    <div class="nombre">{{ auth()->user()->nombre }}</div>
+                    <div class="rol">{{ auth()->user()->rol->nombre }}</div>
+                </div>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button class="btn-lateral" type="submit" aria-label="Cerrar sesión" title="Cerrar sesión"><x-icono n="salir"/></button>
+                </form>
+                @unless(request()->routeIs('geo.*'))
+                    <p class="aviso">Prototipo con datos simulados.</p>
+                @endunless
             </div>
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button class="btn-lateral" type="submit" aria-label="Cerrar sesión" title="Cerrar sesión"><x-icono n="salir"/></button>
-            </form>
-            @unless(request()->routeIs('geo.*'))
-                <p class="aviso">Prototipo con datos simulados.</p>
-            @endunless
-        </div>
+        @elseif(auth()->check())
+            <div class="usuario-pie">
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button class="btn-lateral" type="submit" aria-label="Cerrar sesión" title="Cerrar sesión"><x-icono n="salir"/></button>
+                </form>
+            </div>
+        @elseif(Route::has('geo.portal'))
+            <div class="grupo">Participación ciudadana</div>
+            <a class="enlace" href="{{ route('login') }}"><x-icono n="usuarios"/> <span class="enlace-texto">Iniciar sesión</span></a>
+            <a class="enlace" href="{{ route('registro') }}"><x-icono n="usuarios"/> <span class="enlace-texto">Crear cuenta</span></a>
+        @endif
     </nav>
 
     <div class="principal">
@@ -130,6 +146,9 @@
                         <button class="btn-sec" type="button" id="guia-omitir">Ahora no</button>
                     </div>
                 </aside>
+                @guest
+                    <a class="btn-sec territorio-entrada-publica" href="{{ route('login') }}">Iniciar sesión</a>
+                @endguest
             @endif
         </header>
         <main id="contenido" class="cuerpo">

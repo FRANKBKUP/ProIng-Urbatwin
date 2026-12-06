@@ -17,7 +17,10 @@
         <div>
             <p class="territorio-localidad">Atlas de Perú</p>
             <h1>Lluvias y riesgo territorial</h1>
-            <p>Explora escenarios oficiales, mapas de precipitación y observaciones históricas. Guarda los lugares que te interesan.</p>
+            <p>Consulta lluvias, avisos y el estado de las vías en el mapa.</p>
+            @if(Route::has('geo.portal'))
+                <a class="territorio-auth-visor" href="{{ route('geo.portal') }}"><x-icono n="mapa"/> Explorar el visor sin cuenta</a>
+            @endif
             <a class="credito-imagen" href="https://science.nasa.gov/earth/earth-observatory/flood-waters-inundate-coastal-peru-89931/" target="_blank" rel="noopener noreferrer">NASA Earth Observatory · MODIS Aqua · 23 mar 2017</a>
         </div>
     </section>

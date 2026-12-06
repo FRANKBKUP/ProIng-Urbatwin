@@ -69,9 +69,9 @@ class UrbanTwinPostgisTest extends TestCaseConBD
         $this->post('/logout')->assertRedirect('/login');
         $ciudadano = $this->usuario('Consulta');
 
-        $this->get('/visor')->assertRedirect('/login');
-        $this->post('/login', ['email' => $ciudadano->email, 'password' => 'Clave12345!'])->assertRedirect('/visor');
         $this->get('/visor')->assertOk()->assertSee('Centrar y consultar');
+        $this->post('/login', ['email' => $ciudadano->email, 'password' => 'Clave12345!'])->assertRedirect('/visor');
+        $this->get('/visor')->assertOk()->assertSee('data-visitante="0"', false);
         $this->getJson("/api/geo/capas/$capa")->assertOk()->assertJsonPath('peligro.features.0.geometry.type', 'MultiPolygon');
 
         foreach ([

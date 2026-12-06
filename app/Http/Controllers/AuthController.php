@@ -14,14 +14,14 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function showLogin()
+    public function showLogin(Request $request): View
     {
-        return view('auth.login');
+        return view('auth.login', ['continuar' => $this->accionVisor($request->query('continuar'))]);
     }
 
-    public function formularioRegistro(): View
+    public function formularioRegistro(Request $request): View
     {
-        return view('auth.registro');
+        return view('auth.registro', ['continuar' => $this->accionVisor($request->query('continuar'))]);
     }
 
     public function registrar(Request $request): RedirectResponse
@@ -57,10 +57,10 @@ class AuthController extends Controller
         Auth::login($usuario);
         $request->session()->regenerate();
 
-        return redirect()->route('geo.dashboard');
+        return $this->continuarEnVisor($request) ?? redirect()->route('geo.dashboard');
     }
 
-    public function login(Request $request)
+    public function login(Request $request): RedirectResponse
     {
         $credenciales = $request->validate([
             'email' => ['required', 'email', 'max:120'],
@@ -71,12 +71,31 @@ class AuthController extends Controller
         if (Auth::attempt($credenciales + ['activo' => 1])) {
             $request->session()->regenerate();
 
-            return redirect()->intended(config('database.default') === 'pgsql' ? '/visor' : '/mapa');
+            return $this->continuarEnVisor($request)
+                ?? redirect()->intended(config('database.default') === 'pgsql' ? '/visor' : '/mapa');
         }
 
         return back()
             ->withErrors(['email' => 'Credenciales incorrectas o usuario inactivo.'])
             ->onlyInput('email');
+    }
+
+    private function accionVisor(mixed $accion): ?string
+    {
+        return config('database.default') === 'pgsql' && in_array($accion, ['reportar', 'mi-zona'], true)
+            ? $accion : null;
+    }
+
+    private function continuarEnVisor(Request $request): ?RedirectResponse
+    {
+        $accion = $this->accionVisor($request->input('continuar'));
+        if ($accion === null) {
+            return null;
+        }
+
+        $request->session()->forget('url.intended');
+
+        return redirect()->route('geo.portal', ['accion' => $accion]);
     }
 
     public function logout(Request $request)

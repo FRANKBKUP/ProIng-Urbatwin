@@ -36,6 +36,11 @@
 .territorio-auth-form .formulario { padding: 0; border: 0; background: transparent; }
 .territorio-auth-form .formulario h2 { margin: 0 0 .7rem; font-size: 1.65rem; color: #123247; }
 .territorio-auth-form .btn { margin-top: .55rem; }
+.territorio-auth-intro { margin: -.2rem 0 .55rem; color: var(--atlas-suave); font-size: .87rem; line-height: 1.5; }
+.territorio-auth-visor { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.75rem; margin: .12rem 0 .9rem; padding: .45rem .7rem; border: 1px solid #c3e2e9; border-radius: .55rem; color: #f0fcff; font-size: .88rem; font-weight: 720; text-decoration: none; }
+.territorio-auth-visor:hover, .territorio-auth-visor:focus-visible { background: #f0fcff; color: #10405a; }
+.territorio-auth-alternativa { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .45rem; margin-block-start: 1rem; padding-block-start: .8rem; border-top: 1px solid var(--atlas-borde); color: var(--atlas-suave); font-size: .82rem; }
+.territorio-entrada-publica { flex: none; min-height: 2.5rem; padding-inline: .55rem; white-space: nowrap; font-size: .8rem; text-decoration: none; }
 @media (max-width: 760px) {
     .territorio-metricas { grid-template-columns: 1fr; }
     .territorio-metricas > * { min-height: 0; }

@@ -17,8 +17,7 @@ class ReportesCoenTest extends TestCaseConBD
         Http::preventStrayRequests();
         Http::fake([self::CANAL => Http::response($this->canal())]);
 
-        $this->getJson('/api/geo/actualidad')->assertUnauthorized();
-        $this->actingAs($this->usuario('Consulta'))->getJson('/api/geo/actualidad')
+        $this->getJson('/api/geo/actualidad')
             ->assertOk()->assertJsonCount(2, 'reportes')->assertJsonPath('disponible', true)
             ->assertJsonPath('reportes.0.tipo', 'aviso')->assertJsonPath('reportes.0.region', 'AREQUIPA')
             ->assertJsonPath('reportes.1.tipo', 'desborde')->assertJsonPath('reportes.1.region', 'SAN MARTÍN')

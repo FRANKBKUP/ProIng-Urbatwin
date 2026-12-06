@@ -5,7 +5,13 @@
     <img class="territorio-login-imagen" src="{{ asset('img/login.png') }}" alt="UrbanTwin Perú">
     <form class="formulario" method="post" action="{{ route('login') }}">
         @csrf
+        @if($continuar)
+            <input type="hidden" name="continuar" value="{{ $continuar }}">
+        @endif
         <h2>Iniciar sesión</h2>
+        @if(Route::has('geo.portal'))
+            <p class="territorio-auth-intro">Accede a tus lugares guardados y comparte reportes de tu zona.</p>
+        @endif
         <label for="email">Correo electrónico</label>
         <input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="username" required autofocus>
         <label for="password">Contraseña</label>
@@ -16,7 +22,10 @@
         <button class="btn btn-bloque" type="submit">Entrar</button>
     </form>
     @if(\Illuminate\Support\Facades\Route::has('registro'))
-        <p>¿Primera vez en UrbanTwin? <a href="{{ route('registro') }}">Crea una cuenta ciudadana</a>.</p>
+        <div class="territorio-auth-alternativa">
+            <span>¿Primera vez en UrbanTwin?</span>
+            <a class="btn-sec" href="{{ route('registro', $continuar ? ['continuar' => $continuar] : []) }}">Crear cuenta ciudadana</a>
+        </div>
     @endif
 @endsection
 

@@ -13,9 +13,10 @@ class CapasPublicadas
         return $this->versiones(usarEtiqueta: true)->whereNull('c.retirada_en')->whereColumn('c.version_vigente_id', 'v.id');
     }
 
-    public function ciudadanas(): Builder
+    public function ciudadanas(bool $soloObservadas = false): Builder
     {
-        return $this->disponibles()->where('c.tipo', 'peligro');
+        return $this->disponibles()->where('c.tipo', 'peligro')
+            ->when($soloObservadas, fn (Builder $consulta) => $consulta->where('f.origen', 'observado'));
     }
 
     public function disponibles(): Builder
@@ -40,9 +41,9 @@ class CapasPublicadas
                 'f.nombre as fuente', 'f.licencia', 'f.origen', 'paquete.ficha_url', 'paquete.producto', 'paquete.escala');
     }
 
-    public function mapa(int $capaId): array
+    public function mapa(int $capaId, bool $soloObservadas = false): array
     {
-        $version = $this->ciudadanas()->where('c.id', $capaId)
+        $version = $this->ciudadanas($soloObservadas)->where('c.id', $capaId)
             ->selectRaw('ST_AsGeoJSON(g.geom, 9) AS limite')->first();
         abort_if(! $version, 404);
 
@@ -63,9 +64,9 @@ class CapasPublicadas
         ];
     }
 
-    public function consultar(int $capaId, int $versionId, float $lon, float $lat): array
+    public function consultar(int $capaId, int $versionId, float $lon, float $lat, bool $soloObservadas = false): array
     {
-        $capa = $this->ciudadanas()->where('c.id', $capaId)
+        $capa = $this->ciudadanas($soloObservadas)->where('c.id', $capaId)
             ->selectRaw(<<<'SQL'
                 CASE
                     WHEN NOT ST_Covers(g.geom, punto.geom) THEN 'sin_cobertura'

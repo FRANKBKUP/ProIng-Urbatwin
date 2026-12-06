@@ -32,24 +32,24 @@ if (config('database.default') === 'pgsql') {
         Route::post('/registro', [AuthController::class, 'registrar'])->middleware('throttle:6,1');
     });
 
-    Route::middleware(['auth', 'rol:Consulta,Analista,Administrador'])->name('geo.')->group(function () {
-        Route::get('/panel', TerritorioController::class)->name('dashboard');
+    require __DIR__.'/urban-vias.php';
+    require __DIR__.'/urban-zona.php';
+
+    Route::name('geo.')->group(function () {
         Route::get('/visor', [PortalGeoController::class, 'index'])->name('portal');
         Route::get('/api/geo/actualidad', [PortalGeoController::class, 'actualidad'])
             ->middleware('throttle:35,1,geo-coen-')->name('actualidad');
         Route::get('/api/geo/capas/{capa}', [PortalGeoController::class, 'capa'])
-            ->whereNumber('capa')->name('capa');
+            ->whereNumber('capa')->middleware('throttle:45,1,geo-capas-')->name('capa');
         Route::post('/api/geo/capas/{capa}/consulta', [PortalGeoController::class, 'consultar'])
             ->whereNumber('capa')->middleware('throttle:60,1,geo-huella-')->name('consultar');
-        Route::get('/api/geo/lugares', [LugaresController::class, 'mapa'])->name('lugares.mapa');
-        Route::get('/api/geo/atlas/limites', [AtlasController::class, 'limites'])->name('atlas.limites');
+        Route::get('/api/geo/atlas/limites', [AtlasController::class, 'limites'])->middleware('throttle:90,1,geo-limites-')->name('atlas.limites');
         Route::get('/api/geo/atlas/provincias/{provincia}', [AtlasController::class, 'provincia'])
-            ->where('provincia', '[A-Z0-9]{1,40}')->name('atlas.provincia');
+            ->where('provincia', '[A-Z0-9]{1,40}')->middleware('throttle:90,1,geo-limites-')->name('atlas.provincia');
         Route::get('/api/geo/atlas/distritos', [AtlasController::class, 'distritos'])
-            ->name('atlas.distritos');
+            ->middleware('throttle:90,1,geo-limites-')->name('atlas.distritos');
         Route::get('/api/geo/atlas/distritos/{ubigeo}', [AtlasController::class, 'distrito'])
-            ->where('ubigeo', '[0-9]{6}')->name('atlas.distrito');
-        Route::get('/api/geo/atlas/equipo', [AtlasController::class, 'equipo'])->name('atlas.equipo');
+            ->where('ubigeo', '[0-9]{6}')->middleware('throttle:90,1,geo-limites-')->name('atlas.distrito');
         Route::post('/api/geo/atlas/ficha', [AtlasController::class, 'ficha'])
             ->middleware('throttle:45,1,geo-ficha-')->name('atlas.ficha');
         Route::post('/api/geo/atlas/{tema}/consulta', [AtlasController::class, 'consultar'])
@@ -62,6 +62,12 @@ if (config('database.default') === 'pgsql') {
         Route::get('/api/geo/lluvia/{producto}/{codigo}', [PronosticoController::class, 'lluvia'])
             ->where(['producto' => 'pronostico|historico|mapa', 'codigo' => '[A-Z0-9*-]{1,40}'])
             ->middleware('throttle:20,1,geo-lluvia-')->name('lluvia');
+    });
+
+    Route::middleware(['auth', 'rol:Consulta,Analista,Administrador'])->name('geo.')->group(function () {
+        Route::get('/panel', TerritorioController::class)->name('dashboard');
+        Route::get('/api/geo/lugares', [LugaresController::class, 'mapa'])->name('lugares.mapa');
+        Route::get('/api/geo/atlas/equipo', [AtlasController::class, 'equipo'])->name('atlas.equipo');
         Route::get('/api/geo/perfiles', [PerfilController::class, 'mapa'])->name('perfil.mapa');
         Route::get('/perfil', [PerfilController::class, 'mostrar'])->name('perfil.mostrar');
         Route::get('/perfil/foto', [PerfilController::class, 'foto'])->name('perfil.foto');

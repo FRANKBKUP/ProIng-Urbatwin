@@ -2,6 +2,8 @@ import { AttributionControl, LngLat, LngLatBounds, Map, Marker, NavigationContro
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import '../css/geo.css';
+import '../css/geo-ciudadania.css';
+import { iniciarCiudadania } from './geo-ciudadania.js';
 import { iniciarAtlas, limitesPeru } from './atlas-mapa.js';
 import { capasCartografia, fuenteCartografia, respaldoCartografia } from './geo-cartografia.js';
 import { iniciarPersonas } from './personas-mapa.js';
@@ -138,6 +140,7 @@ function iniciarVisor() {
     actualizarPanel(panelVisible);
     visor.classList.add('geo-panel-preparado');
     const aniegos = iniciarAniegos(visor, () => {
+        ciudadania.cerrarPanel();
         lluvia.detener();
         actualizarPanel(true);
         panel.scrollTop = 0;
@@ -149,11 +152,36 @@ function iniciarVisor() {
         filtro.focus();
     }, (lon, lat) => seleccionarPunto(lon, lat, 15));
     visor.addEventListener('lluvia:panel', () => { if (!el('tiempo').hidden) aniegos.detener(); });
+    const ciudadania = iniciarCiudadania(visor, pedir, visible => {
+        if (visible) {
+            aniegos.detener();
+            if (!el('tiempo').hidden) lluvia.detener();
+        }
+        actualizarPanel(visible);
+        if (visible) panel.scrollTop = 0;
+    }, (punto, evaluacion) => {
+        aniegos.detener();
+        if (!el('tiempo').hidden) lluvia.detener();
+        const previo = { tema: selectorTema.value, capa: mostrarCapa.checked };
+        const riesgo = evaluacion?.riesgo?.codigo;
+        if (riesgo && temas[riesgo]) {
+            selectorTema.value = riesgo;
+            mostrarCapa.checked = true;
+            selectorTema.dispatchEvent(new Event('change'));
+        }
+        return () => {
+            if (!riesgo || selectorTema.value !== riesgo) return;
+            selectorTema.value = previo.tema;
+            mostrarCapa.checked = previo.capa;
+            selectorTema.dispatchEvent(new Event('change'));
+        };
+    });
     const observatorio = iniciarObservatorio(visor, pedir,
         () => { if (movil.matches) actualizarPanel(false, true); }, lluvia.detener);
     for (const boton of visor.querySelectorAll('[data-observatorio]')) {
         boton.addEventListener('click', () => {
             aniegos.detener();
+            ciudadania.cerrarPanel();
             if (!el('tiempo').hidden) lluvia.detener();
             panel.scrollTop = 0;
             actualizarPanel(true, true);
@@ -216,7 +244,7 @@ function iniciarVisor() {
     }
 
     const cambioCabecera = new ResizeObserver(ajustarAltoMovil);
-    for (const cabecera of document.querySelectorAll('#menu-principal, .workbar, .geo-rutas, .geo-piura-resumen')) cambioCabecera.observe(cabecera);
+    for (const cabecera of document.querySelectorAll('#menu-principal, .workbar, .geo-rutas, .geo-piura-resumen, .geo-ciudadania')) cambioCabecera.observe(cabecera);
     window.addEventListener('resize', ajustarAltoMovil);
     ajustarAltoMovil();
 
@@ -253,6 +281,7 @@ function iniciarVisor() {
                 contextoMapa = iniciarContextoMapa(mapa, visor);
                 lluvia.conectar(mapa);
                 aniegos.conectar(mapa);
+                ciudadania.conectar(mapa);
                 const medicionPiura = el('piura-medicion');
                 medicionPiura.disabled = false;
                 medicionPiura.addEventListener('click', () => {
@@ -265,16 +294,18 @@ function iniciarVisor() {
                 observatorio.conectar(mapa);
                 exploracion.conectar();
                 const mostrarEquipo = el('equipo-visible');
-                const panelPersonas = mostrarEquipo.closest('details');
-                const cargarEquipo = () => iniciarPersonas(mapa, visor, (lon, lat) => enfocarPunto(lon, lat, 13), pedir);
-                if (panelPersonas.open || mostrarEquipo.checked) cargarEquipo();
-                else {
-                    const abrirPanel = () => {
-                        if (!panelPersonas.open) return;
-                        panelPersonas.removeEventListener('toggle', abrirPanel);
-                        cargarEquipo();
-                    };
-                    panelPersonas.addEventListener('toggle', abrirPanel);
+                if (mostrarEquipo) {
+                    const panelPersonas = mostrarEquipo.closest('details');
+                    const cargarEquipo = () => iniciarPersonas(mapa, visor, (lon, lat) => enfocarPunto(lon, lat, 13), pedir);
+                    if (panelPersonas.open || mostrarEquipo.checked) cargarEquipo();
+                    else {
+                        const abrirPanel = () => {
+                            if (!panelPersonas.open) return;
+                            panelPersonas.removeEventListener('toggle', abrirPanel);
+                            cargarEquipo();
+                        };
+                        panelPersonas.addEventListener('toggle', abrirPanel);
+                    }
                 }
                 dibujarCapa();
                 dibujarLugares();
@@ -301,9 +332,11 @@ function iniciarVisor() {
                 }
             });
             mapa.on('click', ({ lngLat, point }) => {
+                if (ciudadania.elegir(lngLat)) return;
                 if (medir.getAttribute('aria-pressed') === 'true') {
                     medirPunto(lngLat);
                 } else {
+                    if (ciudadania.abrirDetalle(point)) return;
                     const elemento = mapa.queryRenderedFeatures(point, { layers: ['puntos-lugares'] })[0];
                     const lugar = elemento && lugares.find(item => item.id === elemento.properties.id);
                     if (lugar) {
@@ -358,9 +391,9 @@ function iniciarVisor() {
     el('cobertura-visible').addEventListener('change', () => {
         mostrarSuperposiciones();
     });
-    grupo.addEventListener('change', cargarLugares);
-    el('buscar-lugar').addEventListener('input', mostrarLugares);
-    el('form-lugar').addEventListener('submit', guardarLugar);
+    grupo?.addEventListener('change', cargarLugares);
+    el('buscar-lugar')?.addEventListener('input', mostrarLugares);
+    el('form-lugar')?.addEventListener('submit', guardarLugar);
 
     if (navigator.geolocation && window.isSecureContext) {
         ubicacion.hidden = false;
@@ -377,11 +410,14 @@ function iniciarVisor() {
     }
 
     if (visor.dataset.modo === 'huella') cargarCapa();
-    const panelLugares = grupo.closest('details');
-    if (panelLugares.open || focoPendiente || grupo.value) cargarLugares();
-    panelLugares.addEventListener('toggle', () => {
+    const panelLugares = grupo?.closest('details');
+    if (panelLugares?.open || focoPendiente || grupo?.value) cargarLugares();
+    panelLugares?.addEventListener('toggle', () => {
         if (panelLugares.open && !lugaresCargados && !cargaLugares) cargarLugares();
     });
+    const accionInicial = new URLSearchParams(window.location.search).get('accion');
+    if (accionInicial === 'reportar') el('reportar-via')?.click();
+    if (accionInicial === 'mi-zona') el('mi-zona-abrir')?.click();
 
     function aviso(mensaje) {
         avisoMapa.textContent = mensaje;
@@ -530,7 +566,7 @@ function iniciarVisor() {
         if (!mapaListo) return;
         mapa.getSource('cobertura').setData(capa?.cobertura ?? vacio);
         mapa.getSource('peligro').setData(capa?.peligro ?? vacio);
-        if (capa && visor.dataset.modo === 'huella' && !visor.dataset.lugar && !grupo.value && !puntoActual && !el('region').value
+        if (capa && visor.dataset.modo === 'huella' && !visor.dataset.lugar && !grupo?.value && !puntoActual && !el('region').value
             && coberturaEncuadrada !== capa.capa.cobertura_id) {
             encuadrar();
             coberturaEncuadrada = capa.capa.cobertura_id;
@@ -672,7 +708,7 @@ function iniciarVisor() {
                 geometry: { type: 'Point', coordinates: [Number(lugar.longitud), Number(lugar.latitud)] },
             })),
         });
-        if (grupo.value) {
+        if (grupo?.value) {
             for (const lugar of lugares.slice(0, 250)) {
                 const boton = document.createElement('button');
                 boton.type = 'button';
@@ -689,7 +725,7 @@ function iniciarVisor() {
                     .setLngLat([Number(lugar.longitud), Number(lugar.latitud)]).addTo(mapa));
             }
         }
-        if (grupo.value && lugares.length && grupoEncuadrado !== grupo.value) {
+        if (grupo?.value && lugares.length && grupoEncuadrado !== grupo.value) {
             const puntos = new LngLatBounds();
             for (const lugar of lugares) {
                 const lat = Math.max(-85, Math.min(85, Number(lugar.latitud)));
@@ -789,7 +825,11 @@ function iniciarVisor() {
             headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
             cache: 'no-store',
         });
-        if (!respuesta.ok) throw Object.assign(new Error('Solicitud no disponible'), { status: respuesta.status });
-        return respuesta.json();
+        if (!respuesta.ok) {
+            const error = await respuesta.json().catch(() => ({}));
+            const mensaje = Object.values(error.errors ?? {}).flat()[0] ?? (respuesta.status < 500 ? error.message : undefined);
+            throw Object.assign(new Error('Solicitud no disponible'), { status: respuesta.status, mensaje });
+        }
+        return respuesta.status === 204 ? null : respuesta.json();
     }
 }

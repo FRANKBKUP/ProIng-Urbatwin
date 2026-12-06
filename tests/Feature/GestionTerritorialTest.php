@@ -9,12 +9,21 @@ use Tests\TestCaseConBD;
 
 class GestionTerritorialTest extends TestCaseConBD
 {
-    public function test_la_portada_es_publica_y_los_datos_del_visor_requieren_una_cuenta(): void
+    public function test_el_visor_es_publico_y_las_ubicaciones_personales_requieren_una_cuenta(): void
     {
+        $this->withoutVite();
+
         $this->get('/')->assertOk()->assertSee('Lluvia y riesgo, en el mapa')
             ->assertSee('Entrar al visor')->assertSee('Crear cuenta');
-        $this->get('/visor')->assertRedirect('/login');
+        $this->get('/login')->assertOk()->assertSee('Explorar el visor sin cuenta');
+        $this->get('/visor')->assertOk()->assertSee('data-visitante="1"', false)
+            ->assertDontSee('geo-equipo-visible')->assertDontSee('geo-form-lugar');
+        $this->get('/visor?grupo=00000000-0000-4000-8000-000000000001')->assertNotFound();
+        $this->get('/visor?lugar=00000000-0000-4000-8000-000000000001')->assertNotFound();
         $this->getJson('/api/geo/lugares')->assertUnauthorized();
+        $this->postJson('/mis-lugares', [])->assertUnauthorized();
+        $this->getJson('/api/geo/atlas/equipo')->assertUnauthorized();
+        $this->getJson('/api/geo/perfiles')->assertUnauthorized();
     }
 
     public function test_solo_el_propietario_edita_su_grupo_y_eliminarlo_devuelve_los_lugares_a_privado(): void
