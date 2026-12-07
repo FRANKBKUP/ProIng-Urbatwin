@@ -92,6 +92,11 @@ class IncidenciasVialesTest extends TestCaseConBD
         $this->getJson(self::MAPA.'?oeste=-80.6')->assertUnprocessable()
             ->assertJsonValidationErrors(['sur', 'este', 'norte']);
         $this->getJson(self::MAPA.'?oeste=-79&sur=-5&este=-80&norte=-6')->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'este' => 'El límite este debe quedar al este del límite oeste.',
+                'norte' => 'El límite norte debe quedar al norte del límite sur.',
+            ]);
+        $this->getJson(self::MAPA.'?oeste=-80&sur=-6&este=-80&norte=-6')->assertUnprocessable()
             ->assertJsonValidationErrors(['este', 'norte']);
 
         $this->actingAs($this->usuario('Consulta'))->postJson(self::MAPA, ['puntos' => [[0, 0]]] + $this->via())

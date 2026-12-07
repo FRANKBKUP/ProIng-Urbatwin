@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\Territorio\AtlasTerritorial;
+use App\Services\Territorio\PrensaMeteorologica;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -14,6 +15,7 @@ class ReportesCoenTest extends TestCaseConBD
 
     public function test_el_canal_filtra_reportes_de_lluvia_y_distingue_los_avisos(): void
     {
+        $this->aislarPrensa();
         Http::preventStrayRequests();
         Http::fake([self::CANAL => Http::response($this->canal())]);
 
@@ -28,6 +30,7 @@ class ReportesCoenTest extends TestCaseConBD
 
     public function test_el_canal_conserva_reportes_previos_si_la_fuente_deja_de_responder(): void
     {
+        $this->aislarPrensa();
         Http::preventStrayRequests();
         Http::fake([self::CANAL => Http::sequence()->push($this->canal())->pushStatus(503)]);
 
@@ -41,6 +44,7 @@ class ReportesCoenTest extends TestCaseConBD
 
     public function test_un_canal_invalido_sin_reportes_previos_indica_fuente_indisponible(): void
     {
+        $this->aislarPrensa();
         Http::preventStrayRequests();
         Http::fake([self::CANAL => Http::response('<html>Error</html>')]);
 
@@ -77,6 +81,11 @@ class ReportesCoenTest extends TestCaseConBD
             ->assertJsonPath('disponible', false)->assertJsonPath('desactualizado', true)->assertJsonCount(1, 'reportes');
         Http::assertSent(fn ($request) => str_contains($request->url(), 'title=Pitipo') && str_contains($request->url(), 'anos_alertas=2026'));
         Http::assertSentCount(2);
+    }
+
+    private function aislarPrensa(): void
+    {
+        $this->mock(PrensaMeteorologica::class)->shouldReceive('consultar')->andReturn([]);
     }
 
     private function canal(): string

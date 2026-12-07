@@ -10,9 +10,27 @@ const parteCatacaos = {
 const anexoCatacaos = 'https://portal.indeci.gob.pe/wp-content/uploads/2026/11/REPORTE-COMPLEMENTARIO-N.%C2%BA-16768-1DIC2026-LLUVIAS-INTENSAS-EN-EL-DISTRITO-DE-CATACAOS-PIURA-5.pdf#page=8';
 
 const anexoChulucanas = 'https://portal.indeci.gob.pe/wp-content/uploads/2026/11/REPORTE-COMPLEMENTARIO-N.%C2%BA-16362-23NOV2026-LLUVIAS-INTENSAS-EN-EL-DISTRITO-DE-CHULUCANAS-PIURA-1.pdf#page=5';
+const anexoTrasladoChulucanas = 'https://portal.indeci.gob.pe/wp-content/uploads/2026/12/INFORME-DE-EMERGENCIA-N.o-2661-6DIC2026-LLUVIAS-INTENSAS-EN-EL-DISTRITO-DE-CHULUCANAS-PIURA-2.pdf#page=10';
 const anexoPitipo = 'https://portal.indeci.gob.pe/wp-content/uploads/2026/12/REPORTE-COMPLEMENTARIO-N.%C2%BA-16895-3DIC2026-LLUVIAS-INTENSAS-EN-EL-DISTRITO-DE-PITIPO-LAMBAYEQUE-1.pdf#page=5';
 
 export const reportesDocumentados = [
+    {
+        id: 'piura-drenaje-6dic', fecha: '2026-12-06', corte: '2026-12-06T11:01:00-05:00',
+        region: 'Piura', provincia: 'Piura', lugar: 'Ignacio Merino y El Chilcal · Piura', distritos: ['200101'],
+        titulo: 'Drenaje y limpieza tras los aniegos en Piura', tipo: 'via', origen: 'Agencia Andina',
+        resumen: 'El Ministerio de Defensa informó del drenaje del agua acumulada en Ignacio Merino y El Chilcal. La nota describe los trabajos de retiro de lodo previstos tras los aniegos.',
+        vias: [{ nombre: 'Ignacio Merino y El Chilcal', estado: 'Drenaje reportado al corte', detalle: 'El reporte describe las acciones de evacuación de agua. Consulta localmente el estado de la vía.' }],
+        fuentes: [
+            { nombre: 'Agencia Andina · noticia y galería del 6 de diciembre', url: 'https://andina.pe/agencia/noticia-ff-aa-evacuaron-mayor-rapidez-aguas-acumuladas-ignacio-merino-y-chilcal-1102792.aspx' },
+            { nombre: 'RPP Noticias · cobertura audiovisual en Piura', url: 'https://www.youtube.com/watch?v=wAZnUCLvdDQ' },
+        ],
+        medios: [{
+            imagen: 'https://i.ytimg.com/vi/wAZnUCLvdDQ/hqdefault.jpg',
+            alt: 'Vista previa de la cobertura audiovisual de RPP sobre aniegos en Piura',
+            credito: 'Vista previa de video · RPP Noticias · 6 dic. 2026',
+            url: 'https://www.youtube.com/watch?v=wAZnUCLvdDQ',
+        }],
+    },
     {
         id: 'tumbes-pizarro-diciembre', fecha: '2026-12-04', corte: '2026-12-05T00:05:00-05:00',
         region: 'Tumbes', provincia: 'Tumbes', lugar: 'Las Mercedes y Puerto Pizarro · Tumbes', distritos: ['240101'],
@@ -21,14 +39,15 @@ export const reportesDocumentados = [
         fuentes: [{ nombre: 'COEN–INDECI · Reporte 16953', url: 'https://portal.indeci.gob.pe/emergencias/reporte-complementario-n-16953-5-12-2026-coen-indeci-0005-horas-reporte-n-1-lluvias-intensas-en-el-distrito-de-tumbes-tumbes/' }],
     },
     {
-        id: 'chulucanas-lluvias-2658', fecha: '2026-11-22', corte: '2026-12-04T23:07:00-05:00',
+        id: 'chulucanas-lluvias-2658', fecha: '2026-12-05', corte: '2026-12-06T07:30:00-05:00',
         region: 'Piura', provincia: 'Morropón', lugar: 'Chulucanas · Morropón', distritos: ['200401'],
         titulo: 'Inundación y daños viales en Chulucanas', tipo: 'via', origen: 'COEN–INDECI',
-        resumen: 'COEN documentó aniegos en áreas urbanas y afectación vial que aisló a Yapatera, Paccha y Sol Sol durante la emergencia iniciada el 22 de noviembre.',
+        resumen: 'COEN actualizó el informe con daños en viviendas tras las lluvias del 5 de diciembre. El documento también registra los aniegos y el aislamiento previo de Yapatera, Paccha y Sol Sol.',
         vias: [{ nombre: 'Accesos a Yapatera, Paccha y Sol Sol', estado: 'Aislamiento documentado', detalle: 'El informe registra el aislamiento durante el evento. Consulta el estado actual antes de desplazarte.' }],
         fuentes: [
-            { nombre: 'COEN–INDECI · Informe de emergencia 2658', url: 'https://portal.indeci.gob.pe/emergencias/reporte-complementario-n-16362-23-11-2026-coen-indeci-2340-horas-reporte-n-1-lluvias-intensas-en-el-distrito-de-chulucanas-piura/' },
-            { nombre: 'Anexo del parte 16362', url: anexoChulucanas },
+            { nombre: 'COEN–INDECI · Informe de emergencia 2661', url: 'https://portal.indeci.gob.pe/emergencias/reporte-complementario-n-16362-23-11-2026-coen-indeci-2340-horas-reporte-n-1-lluvias-intensas-en-el-distrito-de-chulucanas-piura/' },
+            { nombre: 'Anexo fotográfico · Traslado de personas aisladas el 4 de diciembre', url: anexoTrasladoChulucanas },
+            { nombre: 'Anexo fotográfico del parte del 23 de noviembre', url: anexoChulucanas },
         ],
         medios: [
             { archivo: 'chulucanas-lluvias-23nov-2026.jpg', alt: 'Agua acumulada en una vivienda en Chulucanas', credito: 'Vivienda anegada · COEN–INDECI · 23 nov. 2026', url: anexoChulucanas },

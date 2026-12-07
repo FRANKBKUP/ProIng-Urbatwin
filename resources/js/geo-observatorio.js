@@ -1,6 +1,7 @@
 import { LngLatBounds } from 'maplibre-gl';
+import { limitesGeometria } from './atlas-mapa.js';
 import { archivoLluvias, reportesDocumentados } from './geo-observatorio-datos.js';
-import { galeriaReporte } from './geo-noticias.js';
+import { capturaReporte, galeriaReporte } from './geo-noticias.js';
 
 const fechaCorta = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', timeZone: 'America/Lima' });
 const fechaCorte = new Intl.DateTimeFormat('es-PE', {
@@ -9,6 +10,7 @@ const fechaCorte = new Intl.DateTimeFormat('es-PE', {
 const numero = new Intl.NumberFormat('es-PE');
 const vacio = { type: 'FeatureCollection', features: [] };
 const fuente = 'observatorio-ambito';
+const fuentesPeriodisticas = new Set(['Agencia Andina', 'Prensa', 'RPP Rotafono']);
 
 const normalizar = (texto = '') => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 const dia = fecha => fechaCorta.format(new Date(fecha + 'T12:00:00-05:00'));
@@ -44,6 +46,8 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
     const detalle = el('reporte-detalle');
     const estado = el('coen-estado');
     const conexion = el('coen-conexion');
+    const estadoPrensa = el('prensa-estado');
+    const actualizar = el('coen-actualizar');
     const indice = el('reportes-indice');
     const restablecer = el('reportes-restablecer');
     const piura = el('ir-piura');
@@ -54,6 +58,7 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
     const distritos = new Map();
     const reducir = matchMedia('(prefers-reduced-motion: reduce)');
     let recientes = [];
+    let noticiasRecientes = [];
     const reportesTerritoriales = new Map();
     const solicitudesTerritoriales = new Map();
     let seleccionTerritorial = {};
@@ -64,6 +69,9 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
     let modo = 'actualidad';
     let seleccionada = null;
     let consultandoCoen = false;
+    let firmaRecientes = '';
+    let firmaPrensa = '';
+    let ultimaConsulta = 0;
     let regionesConReportes = [];
     let filtroRegiones = '';
     let mapa, porUbicar, solicitudMapa;
@@ -112,6 +120,21 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
             }
             return distritos.get(ubigeo);
         }));
+    }
+
+    async function coberturaSatelital(reporte) {
+        if (reporte.distritos?.length) {
+            const distritos = await distritosDe(reporte);
+            const ubicados = distritos.flatMap(resultado => resultado.status === 'fulfilled' ? [resultado.value] : []);
+            if (ubicados.length) return ubicados;
+        }
+
+        const nombres = (reporte.regiones ?? [reporte.region]).filter(Boolean).map(normalizar);
+        if (!nombres.length) return [];
+        const atlas = await mapa?.getSource('atlas-limites')?.getData();
+        const datos = atlas?.features?.length ? atlas : await pedir(visor.dataset.limites);
+        return datos.features.filter(item => nombres.includes(normalizar(item.properties.nombre)))
+            .map(item => ({ limites: limitesGeometria(item.geometry).toArray() }));
     }
 
     async function ubicar(reporte) {
@@ -189,9 +212,21 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
             previo?.removeAttribute('aria-current');
             (previo ?? el('region')).focus();
         });
+        const etiquetaFecha = reporte.tipo === 'prensa' ? 'Publicado · ' : 'Corte del reporte · ';
         articulo.append(volver, nodo('p', reporte.lugar, 'geo-reporte-lugar'), titulo,
-            nodo('p', 'Corte del reporte · ' + fechaCorte.format(new Date(reporte.corte)), 'geo-reporte-meta'));
+            nodo('p', etiquetaFecha + fechaCorte.format(new Date(reporte.corte)), 'geo-reporte-meta'));
         if (reporte.region) articulo.append(boton('Ver en el mapa', 'btn geo-ver-ambito', () => ubicar(reporte)));
+        if (!reporte.region && reporte.regiones?.length) {
+            const opciones = nodo('div', null, 'geo-reporte-regiones');
+            for (const departamento of reporte.regiones) opciones.append(boton('Mapa de ' + departamento, 'btn-sec',
+                () => ubicar({ ...reporte, region: departamento })));
+            articulo.append(opciones);
+        }
+        if (reporte.tipo === 'prensa' && reporte.url) {
+            const original = enlace({ nombre: 'Leer noticia en ' + reporte.origen, url: reporte.url });
+            original.className = 'btn-sec geo-ver-ambito';
+            articulo.append(original);
+        }
         if (!reporte.soloParte && reporte.fecha !== reporte.corte.slice(0, 10)) {
             articulo.append(nodo('p', 'Fecha del hecho · ' + dia(reporte.fecha), 'geo-reporte-meta'));
         }
@@ -215,7 +250,12 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
                 articulo.append(fila);
             }
         }
-        if (reporte.medios?.length) articulo.append(galeriaReporte(reporte, visor.dataset.img));
+        if (reporte.medios?.length) {
+            articulo.append(nodo('h5', 'Registro visual'), galeriaReporte(reporte, visor.dataset.img));
+        }
+        if (reporte.distritos?.length || reporte.region || reporte.regiones?.length) {
+            articulo.append(capturaReporte(reporte, () => coberturaSatelital(reporte)));
+        }
         articulo.append(nodo('h5', 'Fuentes del reporte'), fuentes(reporte.fuentes));
         detalle.replaceChildren(articulo);
         indice.hidden = true;
@@ -228,6 +268,7 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
         switch (filtroTipo.value) {
             case 'via': return Boolean(reporte.vias?.length);
             case 'oficial': return reporte.origen === 'COEN–INDECI' && reporte.tipo !== 'aviso';
+            case 'prensa': return reporte.tipo === 'prensa' || fuentesPeriodisticas.has(reporte.origen);
             case '': return reporte.tipo !== 'aviso';
             default: return reporte.tipo === filtroTipo.value;
         }
@@ -239,14 +280,15 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
         const nombre = distritoNombre || provinciaNombre;
         el('observatorio-titulo').textContent = nombre ? 'Reportes de ' + nombre : 'Reportes recientes';
         const todos = combinarReportes();
-        const zona = todos.filter(item => (!alcance || normalizar(item.region) === alcance) && coincideTipo(item)
+        const zonasDe = item => item.regiones?.length ? item.regiones : item.region ? [item.region] : [];
+        const zona = todos.filter(item => (!alcance || zonasDe(item).some(nombre => normalizar(nombre) === alcance)) && coincideTipo(item)
             && (distrito ? item.distritos?.includes(distrito) : !provinciaNombre || normalizar(item.provincia || '') === normalizar(provinciaNombre)));
         const fechas = [...new Set(zona.map(item => item.fecha))];
         const fechaElegida = filtroFecha.value;
         filtroFecha.replaceChildren(new Option('Todas las fechas', ''), ...fechas.map(fecha => new Option(dia(fecha) + ' ' + fecha.slice(0, 4), fecha)));
         if (fechas.includes(fechaElegida)) filtroFecha.value = fechaElegida;
         const resultados = zona.filter(item => !filtroFecha.value || item.fecha === filtroFecha.value);
-        const regionesOrigen = new Set(resultados.filter(item => item.region).map(item => normalizar(item.region)));
+        const regionesOrigen = new Set(resultados.flatMap(zonasDe).map(normalizar));
         regionesConReportes = [...region.options].filter(item => item.value && regionesOrigen.has(normalizar(item.text))).map(item => item.value);
         actualizarRegiones();
         const total = resultados.length + (resultados.length === 1 ? ' reporte' : ' reportes');
@@ -307,7 +349,7 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
 
     function combinarReportes(incluirDocumentados = true) {
         const archivos = [...reportesTerritoriales.values()].flatMap(datos => datos.partes);
-        const enriquecidos = new Map([...recientes, ...archivos].map(item => [item.id, item]));
+        const enriquecidos = new Map([...recientes, ...noticiasRecientes, ...archivos].map(item => [item.id, item]));
         const datos = incluirDocumentados ? [...reportesDocumentados, ...enriquecidos.values()] : [...enriquecidos.values()];
         return datos.sort((a, b) => b.fecha.localeCompare(a.fecha)
             || Number(Boolean(b.resumen)) - Number(Boolean(a.resumen)) || b.corte.localeCompare(a.corte));
@@ -331,7 +373,7 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
         if (!solicitudesTerritoriales.has(clave)) {
             const solicitud = pedir(clave).then(datos => {
                 const resultado = {
-                    estado: datos.disponible ? 'disponible' : datos.consultado_en ? 'guardado' : 'indisponible',
+                    estado: datos.disponible && !datos.desactualizado ? 'disponible' : datos.consultado_en ? 'guardado' : 'indisponible',
                     partes: convertirPartes(datos.reportes),
                     hasta: Date.now() + (datos.disponible ? 300_000 : 60_000),
                 };
@@ -369,23 +411,46 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
         }, 240);
     }
 
-    async function cargarCoen() {
+    async function cargarCoen(comprobarRenovacion = true) {
         if (consultandoCoen) return;
         consultandoCoen = true;
+        ultimaConsulta = Date.now();
+        actualizar.disabled = true;
         try {
-            const datos = await pedir(visor.dataset.actualidad);
-            recientes = convertirPartes(datos.reportes);
-            publicarPartes();
+            const datos = await pedir(visor.dataset.actualidad, { signal: AbortSignal.timeout(12_000) });
+            const firma = JSON.stringify(datos.reportes);
+            const firmaNoticias = JSON.stringify(datos.noticias ?? []);
+            let cambio = false;
+            if (firma !== firmaRecientes && (datos.disponible || datos.consultado_en)) {
+                recientes = convertirPartes(datos.reportes);
+                firmaRecientes = firma;
+                cambio = true;
+            }
+            if (firmaNoticias !== firmaPrensa && (datos.prensa_disponible || datos.prensa_consultada_en)) {
+                noticiasRecientes = (datos.noticias ?? []).filter(item => !conocidos.has(item.url));
+                firmaPrensa = firmaNoticias;
+                cambio = true;
+            }
+            if (cambio) publicarPartes();
             conexion.dataset.estado = datos.disponible && !datos.desactualizado ? 'disponible' : 'guardado';
             estado.textContent = datos.consultado_en
-                ? (datos.disponible && !datos.desactualizado ? 'COEN · ' : 'Última consulta a COEN · ') + fechaCorte.format(new Date(datos.consultado_en))
+                ? (datos.disponible && !datos.desactualizado ? 'COEN · consulta ' : 'COEN · copia de ') + fechaCorte.format(new Date(datos.consultado_en))
                 : 'Mostrando reportes documentados';
-            dibujar();
+            estadoPrensa.hidden = false;
+            estadoPrensa.textContent = datos.prensa_consultada_en
+                ? (datos.prensa_disponible && !datos.prensa_desactualizada ? 'RPP · consulta ' : 'RPP · copia de ') + fechaCorte.format(new Date(datos.prensa_consultada_en))
+                : 'RPP · noticias automáticas pendientes de consulta';
+            if (comprobarRenovacion && (datos.desactualizado || !datos.prensa_disponible)) {
+                setTimeout(() => { if (!document.hidden) cargarCoen(false); }, 6_000);
+            }
         } catch {
             conexion.dataset.estado = 'guardado';
             estado.textContent = 'COEN sin respuesta · reportes documentados disponibles';
+            estadoPrensa.hidden = false;
+            estadoPrensa.textContent = 'RPP · mostrando las noticias disponibles';
         } finally {
             consultandoCoen = false;
+            actualizar.disabled = false;
         }
     }
 
@@ -478,10 +543,20 @@ export function iniciarObservatorio(visor, pedir, cerrarPanelMovil, cerrarLluvia
     });
     mas.addEventListener('click', () => { cantidad += 8; dibujar(); });
     anio.addEventListener('change', () => { limpiarArchivo(); mostrarArchivo(); });
+    actualizar.addEventListener('click', () => {
+        cargarCoen();
+        if (estadoTerritorial) seleccionarTerritorio(seleccionTerritorial);
+    });
 
     visor.addEventListener('territorio:seleccion', evento => seleccionarTerritorio(evento.detail));
     dibujar();
     cargarCoen();
-    setInterval(() => { if (!document.hidden && modo === 'actualidad') cargarCoen(); }, 5 * 60_000);
+    function consultarSiCorresponde() {
+        if (document.hidden || Date.now() - ultimaConsulta < 4 * 60_000) return;
+        cargarCoen();
+        if (modo === 'actualidad' && estadoTerritorial && detalle.hidden) seleccionarTerritorio(seleccionTerritorial);
+    }
+    setInterval(consultarSiCorresponde, 5 * 60_000);
+    document.addEventListener('visibilitychange', consultarSiCorresponde);
     return { conectar };
 }

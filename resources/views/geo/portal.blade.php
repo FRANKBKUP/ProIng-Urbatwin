@@ -26,7 +26,7 @@
             data-equipo="{{ route('geo.atlas.equipo') }}" data-perfiles="{{ route('geo.perfil.mapa') }}"
             data-lugares="{{ route('geo.lugares.mapa') }}" data-guardar="{{ route('geo.lugares.guardar') }}"
         @endif
-        data-vias-url="{{ route('geo.vias.mapa') }}"
+        data-vias-url="{{ route('geo.vias.mapa') }}" data-lluvia-observada="{{ route('geo.lluvia.observada') }}"
         @if($visorConCuenta)
             data-mi-zona="{{ route('geo.mi-zona.mostrar') }}"
             @if(auth()->user()->tieneRol('Administrador', 'Analista'))
@@ -38,11 +38,14 @@
         <section class="geo-piura-resumen" aria-labelledby="geo-piura-titulo">
             <div class="geo-piura-ciudad">
                 <h2 id="geo-piura-titulo">Piura y Castilla</h2>
-                <p>Consulta cuánto llovió y dónde se puede acumular el agua.</p>
+                <p>Consulta las condiciones observadas y los puntos críticos de aniego.</p>
             </div>
-            <button class="geo-piura-medicion" type="button" id="geo-piura-medicion" disabled>
-                <span class="geo-piura-medicion-valor">143 <small>mm</small></span>
-                <span><strong>Estación Miraflores · SENAMHI</strong><small>Medición de 24 h · 26–27 nov. 2026</small></span>
+            <button class="geo-piura-medicion geo-tiempo-observado-acceso" type="button" id="geo-piura-medicion" aria-controls="geo-tiempo" aria-expanded="false" disabled>
+                <span class="geo-tiempo-observado-icono" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M4 15a4 4 0 1 1 1-7 6 6 0 0 1 11 2 3 3 0 1 1 1 5M8 18l-1 2m5-2-1 2m5-2-1 2"/></svg>
+                </span>
+                <span><strong id="geo-observada-piura-valor">Tiempo observado en Piura</strong><small id="geo-observada-piura-hora">Aeropuerto de Piura · NOAA</small></span>
+                <svg class="geo-tiempo-observado-flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
             </button>
             <div class="geo-piura-acciones">
                 <button type="button" class="btn-sec" id="geo-lluvia-acumulada-abrir" aria-haspopup="dialog">Lluvia acumulada</button>
@@ -130,20 +133,30 @@
             </header>
             <div class="geo-tiempo-cuerpo">
                 <div class="geo-tiempo-modos" role="group" aria-label="Capas meteorológicas">
+                    <button type="button" class="btn-sec" data-lluvia-modo="observada" aria-pressed="false">Estaciones recientes</button>
                     <button type="button" class="btn-sec" data-lluvia-modo="satelite" aria-pressed="true">Lluvia satelital</button>
                     <button type="button" class="btn-sec" data-lluvia-modo="inundacion" aria-pressed="false">Agua superficial</button>
-                    <button type="button" class="btn-sec" data-lluvia-modo="episodio" aria-pressed="false">Estaciones de Piura</button>
+                    <button type="button" class="btn-sec" data-lluvia-modo="episodio" aria-pressed="false">Mediciones de Piura</button>
                 </div>
                 <p id="geo-tiempo-estado" role="status"></p>
                 <p id="geo-tiempo-error-mapa" role="status" hidden></p>
                 <button type="button" class="btn-sec" id="geo-intentar-tiempo" hidden>Volver a consultar</button>
+                <section class="geo-estaciones-observadas" id="geo-estaciones-observadas" aria-labelledby="geo-estaciones-titulo" hidden>
+                    <div class="geo-estaciones-cabecera">
+                        <h3 id="geo-estaciones-titulo">Observaciones por estación</h3>
+                        <button class="btn-sec" type="button" id="geo-estaciones-actualizar">Actualizar</button>
+                    </div>
+                    <p id="geo-estaciones-estado" role="status"></p>
+                    <ol id="geo-estaciones-lista"></ol>
+                    <a href="https://aviationweather.gov/data/metar/" target="_blank" rel="noopener noreferrer">Consultar fuente NOAA · METAR</a>
+                </section>
                 <section class="geo-tiempo-lectura" aria-labelledby="geo-tiempo-leyenda-titulo">
                     <h3 id="geo-tiempo-leyenda-titulo">Leyenda</h3>
                     <ul class="geo-tiempo-escala" id="geo-tiempo-escala"></ul>
                     <p class="geo-lluvia-unidad" id="geo-tiempo-unidad"></p>
                 </section>
                 <aside class="geo-ayuda-contextual" aria-label="Ayuda del mapa">
-                    <p><strong>Qué muestra el mapa.</strong> La lluvia satelital estima la precipitación. Agua superficial muestra dónde el satélite detectó agua.</p>
+                    <p><strong>Qué muestra el mapa.</strong> Las estaciones informan sobre su entorno inmediato. La lluvia satelital estima la precipitación. Agua superficial muestra dónde el satélite detectó agua.</p>
                     <button class="btn-sec" type="button" data-guia-contexto="capas" aria-haspopup="dialog">Ayuda del mapa</button>
                 </aside>
                 <div class="geo-tiempo-controles" id="geo-tiempo-controles" hidden>

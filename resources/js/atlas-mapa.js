@@ -5,6 +5,12 @@ import { incidentes } from './geo-evidencia.js';
 export const limitesPeru = [[-81.35, -18.4], [-68.57, -0.02]];
 const vacio = { type: 'FeatureCollection', features: [] };
 
+export function limitesGeometria(zona) {
+    const limites = new LngLatBounds();
+    for (const punto of zona.coordinates.flat(zona.type === 'MultiPolygon' ? 2 : 1)) limites.extend(punto);
+    return limites;
+}
+
 export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarObjeto) {
     const el = id => document.getElementById('geo-' + id);
     const selector = el('tema');
@@ -300,11 +306,7 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
             if (mover) mapa.fitBounds(limitesPeru, { padding, duration: 0, maxZoom: 7 });
             return;
         }
-        const zona = distrito.geometry;
-        const bounds = new LngLatBounds();
-        const puntos = zona.coordinates.flat(zona.type === 'MultiPolygon' ? 2 : 1);
-        for (const punto of puntos) bounds.extend(punto);
-        if (mover) mapa.fitBounds(bounds, { padding, duration: reducir.matches ? 0 : 450, maxZoom: 11 });
+        if (mover) mapa.fitBounds(limitesGeometria(distrito.geometry), { padding, duration: reducir.matches ? 0 : 450, maxZoom: 11 });
         avisar(distrito.properties.nombre);
     }
 

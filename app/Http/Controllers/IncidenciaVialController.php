@@ -6,6 +6,7 @@ use App\Services\Territorio\IncidenciasViales;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class IncidenciaVialController extends Controller
 {
@@ -16,12 +17,25 @@ class IncidenciaVialController extends Controller
         $filtros = $request->validate([
             'oeste' => ['required_with:sur,este,norte', 'numeric', 'between:-180,180'],
             'sur' => ['required_with:oeste,este,norte', 'numeric', 'between:-90,90'],
-            'este' => ['required_with:oeste,sur,norte', 'numeric', 'between:-180,180', 'gt:oeste'],
-            'norte' => ['required_with:oeste,sur,este', 'numeric', 'between:-90,90', 'gt:sur'],
+            'este' => ['required_with:oeste,sur,norte', 'numeric', 'between:-180,180'],
+            'norte' => ['required_with:oeste,sur,este', 'numeric', 'between:-90,90'],
             'causa' => ['sometimes', Rule::in(IncidenciasViales::CAUSAS)],
             'afectacion' => ['sometimes', Rule::in(IncidenciasViales::AFECTACIONES)],
             'pagina' => ['sometimes', 'integer', 'between:1,100'],
         ]);
+
+        if (isset($filtros['oeste'])) {
+            $errores = [];
+            if ((float) $filtros['este'] <= (float) $filtros['oeste']) {
+                $errores['este'] = 'El límite este debe quedar al este del límite oeste.';
+            }
+            if ((float) $filtros['norte'] <= (float) $filtros['sur']) {
+                $errores['norte'] = 'El límite norte debe quedar al norte del límite sur.';
+            }
+            if ($errores !== []) {
+                throw ValidationException::withMessages($errores);
+            }
+        }
 
         return response()->json($this->incidencias->mapa($filtros))->header('Cache-Control', 'private, no-store');
     }

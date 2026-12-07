@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Services\Catalogo\CapasPublicadas;
 use App\Services\Territorio\AtlasTerritorial;
 use App\Services\Territorio\EspaciosCiudadanos;
+use App\Services\Territorio\ObservacionesMeteorologicas;
+use App\Services\Territorio\PrensaMeteorologica;
 use App\Services\Territorio\ReportesCoen;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
@@ -55,7 +57,7 @@ class PortalGeoController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
-    public function actualidad(Request $request, ReportesCoen $reportes): JsonResponse
+    public function actualidad(Request $request, ReportesCoen $reportes, PrensaMeteorologica $prensa): JsonResponse
     {
         $filtros = $request->validate([
             'region' => ['nullable', 'regex:/^PE-[A-Z]{3}\*?$/'],
@@ -63,8 +65,15 @@ class PortalGeoController extends Controller
             'distrito' => ['nullable', 'regex:/^[0-9]{6}$/'],
         ]);
 
-        return response()->json($filtros === [] ? $reportes->consultar() : $reportes->consultarTerritorio($filtros))
+        return response()->json($filtros === []
+            ? $reportes->consultar() + $prensa->consultar()
+            : $reportes->consultarTerritorio($filtros))
             ->setPrivate()->setMaxAge(120);
+    }
+
+    public function lluviaObservada(ObservacionesMeteorologicas $observaciones): JsonResponse
+    {
+        return response()->json($observaciones->consultar())->setPrivate()->setMaxAge(45);
     }
 
     public function consultar(Request $request, int $capa): JsonResponse

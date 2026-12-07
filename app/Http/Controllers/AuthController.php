@@ -28,7 +28,7 @@ class AuthController extends Controller
     {
         $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:120'],
+            'email' => ['bail', 'required', 'string', 'max:120', 'email'],
             'password' => ['required', 'string', 'min:12', 'max:72', 'confirmed'],
         ], [
             'password.min' => 'Usa al menos 12 caracteres.',
@@ -63,7 +63,7 @@ class AuthController extends Controller
     public function login(Request $request): RedirectResponse
     {
         $credenciales = $request->validate([
-            'email' => ['required', 'email', 'max:120'],
+            'email' => ['bail', 'required', 'string', 'max:120', 'email'],
             'password' => ['required', 'string'],
         ]);
 

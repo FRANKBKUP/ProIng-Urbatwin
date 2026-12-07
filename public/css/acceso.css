@@ -1,0 +1,190 @@
+.territorio-auth {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: clamp(.75rem, 3vw, 2.25rem);
+    background: radial-gradient(ellipse at 14% 12%, #dfedf5, transparent 65%), #f5f8fa;
+}
+
+.territorio-auth-layout {
+    display: grid;
+    width: min(69rem, 100%);
+    overflow: hidden;
+    border: 1px solid var(--borde);
+    border-radius: 1.25rem;
+    background: var(--superficie);
+    box-shadow: 0 18px 60px #102c451a;
+}
+
+.territorio-auth-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .65rem;
+    padding: .8rem clamp(1rem, 3vw, 2rem);
+    border-bottom: 1px solid var(--borde);
+}
+
+.territorio-auth-marca {
+    display: inline-flex;
+    align-items: center;
+    gap: .65rem;
+    color: var(--tinta);
+    font-size: 1.16rem;
+    font-weight: 750;
+    letter-spacing: -.03em;
+    text-decoration: none;
+}
+
+.territorio-auth-marca:hover { color: var(--primario); }
+.territorio-auth-marca small { color: var(--primario); font-size: inherit; }
+.territorio-auth-marca img { flex: none; border-radius: .55rem; }
+
+.territorio-auth-visor {
+    min-height: 44px;
+    gap: .45rem;
+    border-color: #abc4d7;
+    border-radius: .55rem;
+    background: #f2f8fc;
+    font-size: .87rem;
+}
+
+.territorio-auth-form {
+    width: min(100%, 35rem);
+    min-width: 0;
+    align-self: center;
+    justify-self: center;
+    padding: clamp(1.15rem, 4.1vw, 4rem);
+}
+
+.territorio-auth-form .formulario {
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+}
+
+.territorio-auth-form h1 {
+    margin: 0 0 .65rem;
+    color: var(--tinta);
+    font-size: clamp(1.85rem, 3vw, 2.35rem);
+    letter-spacing: -.04em;
+    line-height: 1.13;
+}
+
+.territorio-auth-intro {
+    margin: 0 0 1.35rem;
+    color: var(--suave);
+    font-size: .95rem;
+    line-height: 1.55;
+}
+
+.territorio-auth-form input:not([type="hidden"]) {
+    min-height: 48px;
+    border-radius: .55rem;
+    font-size: 1rem;
+}
+
+.territorio-auth-form input[aria-invalid="true"] { border-color: var(--err-texto); }
+.territorio-auth-form .campo-clave button { min-width: 70px; min-height: 40px; }
+
+.territorio-auth-form .btn-bloque {
+    min-height: 47px;
+    margin-top: 1.35rem;
+    border-radius: .55rem;
+    font-size: .98rem;
+}
+
+.territorio-auth-form :focus-visible,
+.territorio-auth-cabecera :focus-visible {
+    outline: 3px solid var(--primario);
+    outline-offset: 2px;
+}
+
+.territorio-auth-alternativa {
+    display: grid;
+    justify-items: center;
+    gap: .7rem;
+    margin-block-start: 1.3rem;
+    padding-block-start: 1.1rem;
+    border-top: 1px solid var(--borde);
+    color: var(--suave);
+    font-size: .87rem;
+    text-align: center;
+}
+
+.territorio-auth-alternativa .btn-sec {
+    width: 100%;
+    min-height: 44px;
+    border-color: #abc4d7;
+    border-radius: .55rem;
+    font-size: .92rem;
+}
+
+.territorio-auth-contexto {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    align-items: end;
+    min-width: 0;
+    min-height: 17rem;
+    color: #fff;
+    background: #102b40;
+}
+
+.territorio-auth-contexto::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(0deg, #081e32 1%, #0b2638ee 25%, #0a253c2b 82%);
+    content: "";
+}
+
+.territorio-auth-imagen {
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+}
+
+.territorio-auth-contexto-texto {
+    padding: clamp(1.2rem, 4vw, 2.7rem);
+}
+
+.territorio-auth-contexto h2 {
+    max-width: 14ch;
+    margin: 0;
+    font-size: clamp(1.65rem, 4vw, 3.05rem);
+    letter-spacing: -.04em;
+    line-height: 1.07;
+}
+
+.territorio-auth-contexto p {
+    max-width: 34ch;
+    margin: .75rem 0 1.25rem;
+    color: #e0eff6;
+    font-size: .98rem;
+}
+
+.territorio-auth-credito {
+    color: #d1e6ef;
+    font-size: .75rem;
+    text-underline-offset: .2em;
+}
+
+.territorio-auth-credito:hover { color: #fff; }
+.territorio-auth-credito:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+
+@media (min-width: 761px) {
+    .territorio-auth-layout:has(.territorio-auth-contexto) {
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    }
+
+    .territorio-auth-cabecera { grid-column: 1 / -1; }
+    .territorio-auth-form { grid-column: -2 / -1; grid-row: 2; }
+    .territorio-auth-contexto { grid-column: 1; grid-row: 2; min-height: 34rem; }
+}

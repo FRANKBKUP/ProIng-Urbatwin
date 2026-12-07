@@ -35,18 +35,21 @@ class ReportesCoen
 
         $previo = Cache::get(self::REPORTES);
         if ($previo === null) {
-            return $this->actualizar();
+            return $this->refrescar();
         }
 
-        defer(function () use ($previo): void {
-            Cache::lock(self::CONSULTA.':actualizar', 12)->get(function () use ($previo): void {
-                if (Cache::missing(self::CONSULTA)) {
-                    $this->actualizar($previo);
-                }
-            });
-        }, self::CONSULTA);
+        defer(fn () => $this->refrescar(), self::CONSULTA);
 
         return $previo + ['disponible' => true, 'desactualizado' => true];
+    }
+
+    public function refrescar(): array
+    {
+        $previo = Cache::get(self::REPORTES, ['reportes' => [], 'consultado_en' => null]);
+
+        return Cache::get(self::CONSULTA) ?? Cache::lock(self::CONSULTA.':actualizar', 12)->get(
+            fn (): array => Cache::get(self::CONSULTA) ?? $this->actualizar($previo)
+        ) ?: $previo + ['disponible' => $previo['consultado_en'] !== null, 'desactualizado' => true];
     }
 
     /**
@@ -175,7 +178,7 @@ class ReportesCoen
         return preg_replace('/[^A-Z0-9]+/', '', Str::upper(Str::ascii($nombre)));
     }
 
-    private function actualizar(array $previo = ['reportes' => [], 'consultado_en' => null]): array
+    private function actualizar(array $previo): array
     {
         try {
             $respuesta = Http::accept('application/rss+xml')->connectTimeout(2)->timeout(4)->get(self::RSS);
@@ -195,6 +198,7 @@ class ReportesCoen
         }
 
         $datos['disponible'] = $nuevos !== null;
+        $datos['desactualizado'] = $nuevos === null && $datos['consultado_en'] !== null;
         Cache::put(self::CONSULTA, $datos, 180);
 
         return $datos;

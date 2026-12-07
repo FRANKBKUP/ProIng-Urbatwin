@@ -429,7 +429,6 @@
     padding: .6rem;
     background: var(--atlas-destacado);
 }
-.geo-reportaje-galeria:has(> figure):not(:has(> figure:not([hidden]))) { display: none; }
 .geo-reportaje-galeria figure {
     min-width: 0;
     margin: 0;
@@ -442,11 +441,34 @@
 .geo-reportaje-galeria a:focus-visible { outline-offset: -3px; }
 .geo-reportaje-galeria img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .geo-reportaje-galeria figcaption { padding: .38rem .44rem; color: var(--atlas-suave); font-size: .71rem; line-height: 1.35; }
+.geo-reportaje-foto-alternativa {
+    display: grid;
+    place-items: center;
+    min-height: 4.5rem;
+    padding: .6rem;
+    color: var(--atlas-acento);
+    font-size: .8rem;
+    font-weight: 700;
+    text-align: center;
+}
+.geo-captura-reporte {
+    margin-block: .8rem;
+    padding: .7rem .85rem;
+    background: var(--atlas-destacado);
+    border: 1px solid var(--atlas-borde);
+    border-radius: .7rem;
+}
+.geo-captura-reporte summary { cursor: pointer; color: var(--atlas-tinta); font-size: .86rem; font-weight: 750; }
+.geo-captura-reporte figure { margin: .65rem 0 0; }
+.geo-captura-reporte img { display: block; width: 100%; height: auto; border-radius: .4rem; }
+.geo-captura-reporte figcaption, .geo-captura-reporte .geo-captura-estado { color: var(--atlas-suave); font-size: .78rem; }
+.geo-captura-reporte figcaption { margin-block-start: .35rem; }
+.geo-captura-reporte .geo-captura-estado:empty { margin: 0; }
 .geo-evidencia-archivo { margin-block: .55rem; border: 1px solid var(--atlas-borde); border-radius: .55rem; padding: .55rem .65rem; }
 .geo-evidencia-archivo summary { cursor: pointer; color: var(--atlas-tinta); font-size: .82rem; font-weight: 680; }
 .geo-evidencia-archivo[open] summary { margin-bottom: .55rem; }
 @media (min-width: 800px) {
-    .geo-reportaje:has(> .geo-reportaje-galeria > figure:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+    .geo-reportaje:has(> .geo-reportaje-galeria > figure) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
 }
 .geo-evidencia-galeria { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: .55rem; }
 .geo-evidencia-galeria a { display: grid; grid-template-rows: auto auto auto; border: 1px solid var(--atlas-borde); border-radius: .55rem; background: var(--atlas-destacado); overflow: hidden; }

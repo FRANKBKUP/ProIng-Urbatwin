@@ -47,6 +47,22 @@ class AccesoPorRolTest extends TestCaseConBD
         $this->assertGuest();
     }
 
+    public function test_el_acceso_rechaza_la_longitud_del_correo_antes_del_formato(): void
+    {
+        $datos = [
+            'email' => str_repeat('a', 121),
+            'nombre' => 'Ciudadana de prueba',
+            'password' => 'ClavePropia123!',
+            'password_confirmation' => 'ClavePropia123!',
+        ];
+
+        foreach (['/login', '/registro'] as $ruta) {
+            $this->postJson($ruta, $datos)->assertUnprocessable()
+                ->assertJsonPath('errors.email', [__('validation.max.string', ['attribute' => 'email', 'max' => 120])]);
+            $this->assertGuest();
+        }
+    }
+
     public function test_un_usuario_inactivo_no_entra(): void
     {
         $u = $this->usuario('Analista', false);

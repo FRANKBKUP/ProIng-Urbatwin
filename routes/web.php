@@ -57,6 +57,8 @@ if (config('database.default') === 'pgsql') {
         Route::get('/api/geo/atlas/{tema}/{z}/{x}/{y}.pbf', [AtlasController::class, 'tesela'])
             ->where(['tema' => '[a-z0-9-]{1,48}', 'z' => '[0-9]{1,2}', 'x' => '[0-9]{1,4}', 'y' => '[0-9]{1,4}'])
             ->middleware('throttle:240,1,geo-tesela-')->name('atlas.tesela');
+        Route::get('/api/geo/lluvia/observada', [PortalGeoController::class, 'lluviaObservada'])
+            ->middleware('throttle:35,1,geo-lluvia-observada-')->name('lluvia.observada');
         Route::get('/api/geo/pronostico/{departamento}', PronosticoController::class)
             ->where('departamento', '[A-Z0-9*-]{1,16}')->middleware('throttle:30,1,geo-pronostico-')->name('pronostico');
         Route::get('/api/geo/lluvia/{producto}/{codigo}', [PronosticoController::class, 'lluvia'])

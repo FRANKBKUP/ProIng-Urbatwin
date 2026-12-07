@@ -282,13 +282,6 @@ function iniciarVisor() {
                 lluvia.conectar(mapa);
                 aniegos.conectar(mapa);
                 ciudadania.conectar(mapa);
-                const medicionPiura = el('piura-medicion');
-                medicionPiura.disabled = false;
-                medicionPiura.addEventListener('click', () => {
-                    const estacion = visor.querySelector('[data-lluvia-modo="episodio"]');
-                    if (el('tiempo').hidden) el('lluvia-abrir').click();
-                    estacion.click();
-                });
                 atlas = iniciarAtlas(mapa, visor, temas, cambiarModo, pedir,
                     punto => lluvia.inspeccionar(punto) ?? aniegos.inspeccionar(punto) ?? contextoMapa(punto));
                 observatorio.conectar(mapa);

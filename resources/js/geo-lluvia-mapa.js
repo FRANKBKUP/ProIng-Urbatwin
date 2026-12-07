@@ -1,5 +1,6 @@
 import { mostrarBarras, mostrarTramos } from './geo-lluvia-grafico.js';
 import { episodioPiura } from './geo-lluvia-piura.js';
+import { escalaObservada, iniciarLluviaObservada } from './geo-lluvia-observada.js';
 import { capasSatelitales, dimensionesTesela, escalasSatelitales, observaciones, teselaSatelital } from './geo-lluvia-satelite.js';
 import './geo-lluvia-render.js';
 import '../css/geo-lluvia-horaria.css';
@@ -12,9 +13,14 @@ const capaMuestras = 'precipitacion-muestras';
 const capaRaster = 'precipitacion-satelital';
 const centroPiura = [-80.6328, -5.1945];
 const modosLluvia = {
+    observada: {
+        titulo: 'Tiempo observado en estaciones',
+        unidad: 'Observaciones puntuales de aeropuertos. El reporte describe el tiempo y puede incluir lluvia o tormenta sin indicar cuántos mm cayeron.',
+        escala: escalaObservada,
+    },
     satelite: {
         titulo: 'Precipitación satelital',
-        unidad: 'Intensidad estimada en mm/h a escala de unos 10 km, con bordes suavizados. Hora de Perú.',
+        unidad: 'Intensidad estimada en mm/h a escala de unos 10 km. NASA publica esta imagen varias horas después de la observación. Hora de Perú.',
         escala: escalasSatelitales.satelite,
     },
     inundacion: {
@@ -40,6 +46,8 @@ const maximoObservado = Math.ceil(Math.max(...episodioPiura.pasos.flatMap(paso =
 export function iniciarLluviaMapa(visor, pedir) {
     const el = id => visor.querySelector('#geo-' + id);
     const abrir = el('lluvia-abrir');
+    const botonPiura = el('piura-medicion');
+    const observada = iniciarLluviaObservada(visor, pedir);
     const pronostico = el('pronostico-abrir');
     const lluviaAcumulada = el('lluvia-acumulada-abrir');
     const acumulados = el('lluvia-acumulados');
@@ -89,6 +97,7 @@ export function iniciarLluviaMapa(visor, pedir) {
 
     function conectar(instancia) {
         mapa = instancia;
+        observada.conectar(instancia);
         mapa.addSource(fuentePuntos, { type: 'geojson', data: vacio });
         const colorObservado = ['step', ['get', 'mm'], '#2387bd', 25, '#137b72', 60, '#c26a20', 100, '#b6214c'];
         mapa.addLayer({
@@ -100,7 +109,7 @@ export function iniciarLluviaMapa(visor, pedir) {
                 'circle-stroke-color': '#fff',
             },
         }, 'puntos-lugares');
-        el('ayuda-lluvia').textContent = 'Satélite y agua superficial';
+        el('ayuda-lluvia').textContent = 'Estaciones, satélite y agua superficial';
         abrir.disabled = casilla.disabled = false;
         mapa.on('error', ({ sourceId, error }) => {
             if (sourceId !== capaRaster || !urlSatelital) return;
@@ -127,6 +136,7 @@ export function iniciarLluviaMapa(visor, pedir) {
         if (modo === 'pronostico' && dialogo.open) return;
         if (lineaTiempo.hidden) return;
         if (modo === 'episodio' && region !== episodioPiura.region) elegirModo('satelite');
+        if (modo === 'observada') observada.mostrar(true, region);
     }
 
     function marcarModo() {
@@ -145,7 +155,7 @@ export function iniciarLluviaMapa(visor, pedir) {
             return item;
         }));
         const fuente = el('lluvia-fuente-mapa');
-        fuente.hidden = modo === 'episodio';
+        fuente.hidden = modo === 'episodio' || modo === 'observada';
         fuente.textContent = satelite?.nombre ?? 'Open-Meteo';
         fuente.href = satelite?.pagina ?? 'https://open-meteo.com/en/docs';
         const leyenda = el('lluvia-leyenda-nasa');
@@ -159,6 +169,7 @@ export function iniciarLluviaMapa(visor, pedir) {
         visor.classList.toggle('geo-lluvia-abierta', visible);
         casilla.checked = visible;
         abrir.setAttribute('aria-expanded', String(visible));
+        botonPiura.setAttribute('aria-expanded', String(visible && modo === 'observada'));
         if (cambio) {
             visor.dispatchEvent(new Event('lluvia:panel'));
             if (visible) el('tiempo-titulo').focus({ preventScroll: true });
@@ -167,14 +178,14 @@ export function iniciarLluviaMapa(visor, pedir) {
 
     function iniciar() {
         const enMapa = modo !== 'pronostico';
-        if (!mapa && enMapa) return;
+        if (!mapa && enMapa && modo !== 'observada') return;
         marcarModo();
         mostrarPanel(enMapa);
         if (!enMapa) restablecer();
         cargar();
         clearInterval(refresco);
         if (capasSatelitales[modo]) {
-            refresco = setInterval(() => { if (!document.hidden) cargar(true); }, 10 * 60_000);
+            refresco = setInterval(() => { if (!document.hidden && !reloj) cargar(true); }, 10 * 60_000);
         }
     }
 
@@ -198,6 +209,7 @@ export function iniciarLluviaMapa(visor, pedir) {
         pasos = [];
         fotograma = 0;
         claveCargada = '';
+        observada.mostrar(false);
         visor.classList.remove('geo-lluvia-activa');
         mapa?.getSource(fuentePuntos)?.setData(vacio);
         cambiarCapas(false);
@@ -425,6 +437,12 @@ export function iniciarLluviaMapa(visor, pedir) {
     async function cargar(conservar = false) {
         pausar();
         solicitud?.abort();
+        if (modo === 'observada') {
+            restablecer();
+            estado.textContent = '';
+            observada.mostrar(true, region);
+            return;
+        }
         const control = new AbortController();
         solicitud = control;
         if (modo === 'pronostico') return cargarPronostico(control);
@@ -605,6 +623,7 @@ export function iniciarLluviaMapa(visor, pedir) {
     }
 
     function elegirModo(nuevo) {
+        if (!mapa && nuevo !== 'observada' && nuevo !== 'pronostico') return;
         if (nuevo === modo && !lineaTiempo.hidden) return;
         modo = nuevo;
         if (modo === 'episodio') seleccionarRegion(episodioPiura.region, false);
@@ -614,6 +633,14 @@ export function iniciarLluviaMapa(visor, pedir) {
 
     casilla.addEventListener('change', () => casilla.checked ? elegirModo('satelite') : detener());
     abrir.addEventListener('click', () => lineaTiempo.hidden ? elegirModo('satelite') : detener());
+    botonPiura.disabled = false;
+    botonPiura.addEventListener('click', () => {
+        seleccionarRegion(episodioPiura.region, false);
+        cambiarRegion(episodioPiura.region);
+        elegirModo('observada');
+        mapa?.easeTo({ center: centroPiura, zoom: 9, duration: reducir.matches ? 0 : 420 });
+        el('tiempo-titulo').focus({ preventScroll: true });
+    });
     function abrirMeteorologia(boton, mostrarAcumulado) {
         activadorMeteorologia = boton;
         abrirAcumulados = mostrarAcumulado;
@@ -640,10 +667,13 @@ export function iniciarLluviaMapa(visor, pedir) {
         if (modo === 'pronostico' && dialogo.open && claveHorariaActiva !== String(referenciaPronostico().url)) cargar();
     });
     pronostico.disabled = false;
-    regionLluvia.addEventListener('change', () => seleccionarRegion(regionLluvia.value));
+    regionLluvia.addEventListener('change', () => {
+        seleccionarRegion(regionLluvia.value);
+        cambiarRegion(regionLluvia.value);
+    });
     irPiura.addEventListener('click', () => {
         seleccionarRegion(episodioPiura.region, false);
-        mapa.easeTo({
+        mapa?.easeTo({
             center: centroPiura,
             zoom: modo === 'satelite' ? 8 : 10.5,
             duration: reducir.matches ? 0 : 650,
@@ -705,6 +735,7 @@ export function iniciarLluviaMapa(visor, pedir) {
             encuadrarAtlas();
         }
     }, abrirPunto(punto) {
+        if (modo === 'observada') return observada.abrirPunto(punto);
         const muestra = muestraEn(punto);
         if (!muestra) return false;
         mostrarGrafico(muestra.codigo);

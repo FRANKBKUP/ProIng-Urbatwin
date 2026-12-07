@@ -22,6 +22,8 @@ export function iniciarViasCiudadanas(visor, pedir, abrirPanel, seleccionar, enc
     let cargado = false;
     let hayMas = false;
     let masSolicitado = false;
+    let claveConsultada = '';
+    let consultaAnterior = 0;
 
     function conectar(instancia) {
         mapa = instancia;
@@ -55,28 +57,40 @@ export function iniciarViasCiudadanas(visor, pedir, abrirPanel, seleccionar, enc
 
     async function cargar() {
         if (!urlMapa) return;
+        const url = urlPagina(1);
+        consultaAnterior = Date.now();
         consulta?.abort();
         const control = new AbortController();
         consulta = control;
         if (!cargado) estado.textContent = 'Consultando incidencias…';
         try {
-            const datos = await pedir(urlPagina(1), { signal: control.signal });
+            const datos = await pedir(url, { signal: AbortSignal.any([control.signal, AbortSignal.timeout(10_000)]) });
             if (control.signal.aborted) return;
+            const nuevoAmbito = claveConsultada !== url.href;
+            const cambio = nuevoAmbito || hayMas !== datos.hay_mas || JSON.stringify(elementos) !== JSON.stringify(datos.features);
+            claveConsultada = url.href;
             elementos = datos.features;
             hayMas = datos.hay_mas;
-            masSolicitado = false;
+            if (nuevoAmbito) masSolicitado = false;
             cargado = true;
-            dibujar();
+            if (cambio || estado.dataset.desactualizado) dibujar();
         } catch (error) {
             if (control.signal.aborted) return;
-            elementos = [];
-            hayMas = false;
-            dibujar();
-            estado.textContent = mensaje(error, 'No se pudo actualizar el mapa de incidencias.');
+            if (claveConsultada !== url.href) {
+                claveConsultada = '';
+                cargado = false;
+                elementos = [];
+                hayMas = false;
+                dibujar();
+            }
+            estado.dataset.desactualizado = '1';
+            estado.textContent = mensaje(error, cargado ? 'Mostrando la última consulta disponible de este encuadre.'
+                : 'No se pudo actualizar el mapa de incidencias.');
         }
     }
 
     function dibujar() {
+        delete estado.dataset.desactualizado;
         const seleccion = elementos.filter(item => !filtro.value || item.properties.afectacion === filtro.value);
         mapa?.getSource(fuente).setData({ type: 'FeatureCollection', features: visible.checked ? seleccion : [] });
         estado.textContent = cargado
@@ -140,6 +154,11 @@ export function iniciarViasCiudadanas(visor, pedir, abrirPanel, seleccionar, enc
     el('vias-cerrar').addEventListener('click', () => { cerrarPanel(); abrir.focus(); });
     filtro.addEventListener('change', () => { dibujar(); cargar(); });
     visible.addEventListener('change', () => { dibujar(); if (visible.checked) cargar(); });
+    function refrescar() {
+        if (mapa && !document.hidden && (visible.checked || !panel.hidden) && Date.now() - consultaAnterior >= 4 * 60_000) cargar();
+    }
+    setInterval(refrescar, 5 * 60_000);
+    document.addEventListener('visibilitychange', refrescar);
 
     const reporte = el('reportar-dialogo');
     if (reporte) prepararReporte(reporte);

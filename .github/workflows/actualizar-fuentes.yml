@@ -1,0 +1,62 @@
+name: Actualizar fuentes públicas de UrbanTwin
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: urbantwin-fuentes-publicas
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    if: github.repository == 'FRANKBKUP/ProIng-Urbatwin'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      URBANTWIN_URL: https://urbantwin-peru.onrender.com
+    steps:
+      - name: Consultar y verificar las fuentes de lluvia y emergencias
+        shell: bash
+        run: |
+          consultar() {
+            curl --fail --silent --show-error --proto '=https' --max-time 75 \
+              --retry 1 --retry-delay 3 --retry-max-time 80 --max-filesize 262144 \
+              "${URBANTWIN_URL}/api/geo/$1"
+          }
+
+          actualizar() {
+            local fuente="$1" ruta="$2" resultado
+            resultado="$(consultar "$ruta")" || return
+            if jq -e '(.disponible == true and .desactualizado == true) or .prensa_disponible == false' \
+              <<<"$resultado" >/dev/null; then
+              sleep 5
+              resultado="$(consultar "$ruta")" || return
+            fi
+            jq -re --arg fuente "$fuente" '
+              if .disponible == true and .desactualizado != true and (.consultado_en | type == "string") then
+                $fuente + " · consultado " + .consultado_en
+              else
+                error($fuente + " · fuente temporalmente indisponible")
+              end' <<<"$resultado"
+            if [[ "$ruta" == actualidad ]]; then
+              jq -re '
+                if .prensa_disponible == true and (.prensa_consultada_en | type == "string") then
+                  "RPP Noticias · consultado " + .prensa_consultada_en
+                else
+                  error("RPP Noticias · fuente temporalmente indisponible")
+                end' <<<"$resultado"
+            fi
+          }
+
+          actualizar "COEN–INDECI" "actualidad" &
+          coen=$!
+          actualizar "NOAA METAR" "lluvia/observada" &
+          noaa=$!
+          estado=0
+          wait "$coen" || estado=1
+          wait "$noaa" || estado=1
+          exit "$estado"
