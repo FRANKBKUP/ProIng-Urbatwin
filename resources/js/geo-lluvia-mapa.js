@@ -1,5 +1,6 @@
 import { mostrarBarras, mostrarTramos } from './geo-lluvia-grafico.js';
 import { episodioPiura } from './geo-lluvia-piura.js';
+import { complementarLluvia, consultarLluviaDirecta } from './geo-lluvia-respaldo.js';
 import { escalaObservada, iniciarLluviaObservada } from './geo-lluvia-observada.js';
 import { capasSatelitales, dimensionesTesela, escalasSatelitales, observaciones, teselaSatelital } from './geo-lluvia-satelite.js';
 import './geo-lluvia-render.js';
@@ -8,6 +9,7 @@ import '../css/geo-lluvia-horaria.css';
 const vacio = { type: 'FeatureCollection', features: [] };
 const horaPeru = new Intl.DateTimeFormat('es-PE', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Lima' });
 const numero = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 });
+const intervaloHorario = 5 * 60_000;
 const fuentePuntos = 'precipitacion-mapa';
 const capaMuestras = 'precipitacion-muestras';
 const capaRaster = 'precipitacion-satelital';
@@ -186,6 +188,10 @@ export function iniciarLluviaMapa(visor, pedir) {
         clearInterval(refresco);
         if (capasSatelitales[modo]) {
             refresco = setInterval(() => { if (!document.hidden && !reloj) cargar(true); }, 10 * 60_000);
+        } else if (!enMapa) {
+            refresco = setInterval(() => {
+                if (!document.hidden && dialogo.open) cargar(true);
+            }, intervaloHorario);
         }
     }
 
@@ -293,33 +299,45 @@ export function iniciarLluviaMapa(visor, pedir) {
     async function consultarPronostico(url, signal) {
         const clave = String(url);
         const anterior = seriesConsultadas.get(clave);
-        if (anterior && Date.now() - anterior.consultado < 5 * 60_000) return anterior.datos;
-        const datos = await pedir(url, { signal });
-        if (!datos.desactualizado && datos.disponible) seriesConsultadas.set(clave, { datos, consultado: Date.now() });
+        if (anterior && Date.now() - anterior.consultado < intervaloHorario
+            && Date.now() - Date.parse(anterior.datos.acumulados[1].hasta) < 60 * 60_000) return anterior.datos;
+        let datos = await pedir(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(13000)]) });
+        const completas = () => datos.acumulados?.length === 2 && datos.acumulados.every(ventana => ventana.mm !== null);
+        if (datos.desactualizado || datos.horasPrevistas < 24 || !completas()) {
+            const directo = await consultarLluviaDirecta(datos.punto, signal).catch(() => null);
+            datos = complementarLluvia(datos, directo);
+        }
+        if (!signal.aborted && datos.horasPrevistas === 24 && completas()) {
+            seriesConsultadas.set(clave, { datos, consultado: Date.now() });
+        }
         return datos;
     }
 
-    async function cargarPronostico(control) {
+    async function cargarPronostico(control, conservar) {
         const { codigo, seleccion, url } = referenciaPronostico();
+        conservar = conservar && dialogo.open && claveHorariaActiva === String(url);
         claveHorariaActiva = String(url);
-        el('lluvia-dialogo-titulo').textContent = abrirAcumulados ? 'Precipitación acumulada' : 'Pronóstico de 24 horas';
-        el('lluvia-dialogo-periodo').textContent = 'Consultando Open-Meteo…';
-        el('pronostico-region-etiqueta').hidden = false;
-        el('lluvia-punto-etiqueta').hidden = false;
-        tramos.hidden = tormentas.hidden = true;
-        acumulados.hidden = !abrirAcumulados;
-        grafico.replaceChildren();
-        fuentes.replaceChildren();
-        mostrarAcumulados([], codigo);
-        if (!dialogo.open) dialogo.showModal();
-        actualizarLocalidades(codigo);
+        if (!conservar) {
+            el('lluvia-dialogo-titulo').textContent = abrirAcumulados ? 'Precipitación acumulada' : 'Pronóstico de 24 horas';
+            el('lluvia-dialogo-periodo').textContent = 'Consultando datos horarios…';
+            el('pronostico-region-etiqueta').hidden = false;
+            el('lluvia-punto-etiqueta').hidden = false;
+            tramos.hidden = tormentas.hidden = true;
+            acumulados.hidden = !abrirAcumulados;
+            grafico.replaceChildren();
+            fuentes.replaceChildren();
+            mostrarAcumulados([], codigo);
+            if (!dialogo.open) dialogo.showModal();
+            actualizarLocalidades(codigo);
+        }
 
         try {
             const datos = await consultarPronostico(url, control.signal);
             if (control.signal.aborted) return;
             const lugar = seleccion?.distritoNombre ?? seleccion?.provinciaNombre ?? datos.lugar;
-            const hora = datos.consultado_en ? horaPeru.format(new Date(datos.consultado_en)) : '';
-            el('lluvia-dialogo-periodo').textContent = [lugar, datos.fuente, hora ? 'consulta ' + hora + ' · hora de Perú' : '',
+            const consulta = datos.consulta_directa_en || datos.consultado_en;
+            const hora = consulta ? horaPeru.format(new Date(consulta)) : '';
+            el('lluvia-dialogo-periodo').textContent = [lugar, datos.disponible ? datos.fuente : '', hora ? 'consulta ' + hora + ' · hora de Perú' : '',
                 datos.desactualizado ? 'última serie guardada' : ''].filter(Boolean).join(' · ');
             mostrarAcumulados(datos.acumulados, codigo);
             acumulados.hidden = false;
@@ -340,11 +358,17 @@ export function iniciarLluviaMapa(visor, pedir) {
             mostrarBarras(barras, serie, Math.max(1, Math.ceil(Math.max(...serie.map(item => item.mm ?? 0)))), 'mm');
             detalle.append(titulo, barras);
             grafico.replaceChildren(detalle);
-            fuentes.append(enlace('Datos y metodología de Open-Meteo', 'https://open-meteo.com/en/docs'),
+            fuentes.replaceChildren(enlace('Datos y metodología de Open-Meteo', 'https://open-meteo.com/en/docs'),
                 enlace('Avisos oficiales de SENAMHI', 'https://www.senamhi.gob.pe/?p=aviso-meteorologico'));
-            if (abrirAcumulados) acumulados.scrollIntoView({ block: 'nearest' });
+            if (abrirAcumulados && !conservar) acumulados.scrollIntoView({ block: 'nearest' });
         } catch (error) {
             if (control.signal.aborted) return;
+            if (conservar) {
+                const periodo = el('lluvia-dialogo-periodo');
+                const aviso = ' · actualización pendiente';
+                if (!periodo.textContent.endsWith(aviso)) periodo.textContent += aviso;
+                return;
+            }
             el('lluvia-dialogo-periodo').textContent = seleccion?.distritoNombre ?? seleccion?.provinciaNombre
                 ?? regionPronostico.selectedOptions[0]?.textContent ?? '';
             mostrarAcumulados(null, codigo);
@@ -383,6 +407,11 @@ export function iniciarLluviaMapa(visor, pedir) {
             detalle.textContent = item.mm === null ? item.completas + ' de ' + item.horas + ' horas con datos'
                 : horaPeru.format(new Date(item.desde)) + ' – ' + horaPeru.format(new Date(item.hasta));
             tarjeta.append(periodo, valor, detalle);
+            if (item.fuente) {
+                const origen = document.createElement('small');
+                origen.textContent = item.fuente;
+                tarjeta.append(origen);
+            }
             tarjetas.append(tarjeta);
         }
         const fuente = document.createElement('p');
@@ -445,7 +474,7 @@ export function iniciarLluviaMapa(visor, pedir) {
         }
         const control = new AbortController();
         solicitud = control;
-        if (modo === 'pronostico') return cargarPronostico(control);
+        if (modo === 'pronostico') return cargarPronostico(control, conservar);
         const clave = modo;
         const satelite = capasSatelitales[modo];
         conservar = conservar && claveCargada === clave && pasos.length > 0;

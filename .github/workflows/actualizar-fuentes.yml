@@ -56,7 +56,24 @@ jobs:
           coen=$!
           actualizar "NOAA METAR" "lluvia/observada" &
           noaa=$!
+          verificar_acumulados() {
+            local resultado
+            resultado="$(consultar 'pronostico/PE-PIU?horario=1')" || return
+            if jq -e '.desactualizado == true' <<<"$resultado" >/dev/null; then
+              sleep 12
+              resultado="$(consultar 'pronostico/PE-PIU?horario=1')" || return
+            fi
+            jq -re --arg corte "$(TZ=America/Lima date '+%Y-%m-%dT%H:00:00%:z')" '
+              if .desactualizado != true and ([.acumulados[]? | select(.completas == .horas and (.mm | type == "number") and .hasta == $corte) | .horas] | sort) == [24, 72] then
+                .acumulados[] | "Piura \(.horas) h · \(.mm) mm · \(.fuente) · corte \(.hasta)"
+              else
+                error("Acumulados de Piura incompletos o sin actualizar · " + ((.estado_fuentes // {}) | tostring))
+              end' <<<"$resultado"
+          }
+          verificar_acumulados &
+          lluvia=$!
           estado=0
           wait "$coen" || estado=1
           wait "$noaa" || estado=1
+          wait "$lluvia" || estado=1
           exit "$estado"

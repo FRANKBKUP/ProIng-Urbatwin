@@ -28,6 +28,7 @@ class PronosticoHorarioTest extends TestCaseConBD
             'https://api.open-meteo.com/v1/gfs*' => Http::response(['hourly' => [
                 'time' => $fechas, 'precipitation' => $lluvia, 'weather_code' => $codigos,
             ]]),
+            'https://archive-api.open-meteo.com/v1/archive*' => Http::response([], 503),
         ]);
         $this->actingAs($this->usuario('Consulta'));
 
@@ -39,11 +40,42 @@ class PronosticoHorarioTest extends TestCaseConBD
             ->assertJsonPath('pasos.0.tormenta', true)
             ->assertJsonPath('pasos.2.mm', 0)
             ->assertJsonPath('acumulados.0.mm', 36)
+            ->assertJsonPath('acumulados.0.fuente', 'NOAA GFS · vía Open-Meteo')
             ->assertJsonPath('acumulados.1.mm', null)
             ->assertJsonPath('acumulados.1.completas', 71)
             ->assertJsonCount(24, 'pasos');
 
-        Http::assertSentCount(2);
+        Http::assertSentCount(3);
+    }
+
+    public function test_completa_el_acumulado_con_el_archivo_aunque_el_pronostico_ya_este_completo(): void
+    {
+        $corte = CarbonImmutable::parse('2026-12-05T13:00:00-05:00');
+        $this->travelTo($corte);
+        $fechas = fn (array $horas) => array_map(fn (int $hora) => $corte->addHours($hora)->format('Y-m-d\TH:i'), $horas);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.open-meteo.com/v1/forecast*' => Http::response(['hourly' => [
+                'time' => $fechas(range(1, 24)), 'precipitation' => array_fill(0, 24, 2),
+            ]]),
+            'https://api.open-meteo.com/v1/gfs*' => Http::response([], 429),
+            'https://archive-api.open-meteo.com/v1/archive*' => Http::response(['hourly' => [
+                'time' => $fechas(range(-71, 10)), 'precipitation' => [...array_fill(0, 48, 0.5), ...array_fill(0, 24, 0), ...array_fill(0, 10, 5)],
+            ]]),
+        ]);
+
+        $this->getJson('/api/geo/pronostico/PE-PIU?horario=1')->assertOk()
+            ->assertJsonPath('fuente', 'Open-Meteo')
+            ->assertJsonPath('pasos.0.mm', 2)
+            ->assertJsonPath('acumulados_disponibles', true)
+            ->assertJsonPath('acumulados.0.mm', 0)
+            ->assertJsonPath('acumulados.1.mm', 24)
+            ->assertJsonPath('acumulados.1.completas', 72)
+            ->assertJsonPath('acumulados.1.hasta', '2026-12-05T13:00:00-05:00')
+            ->assertJsonPath('acumulados.1.fuente', 'Análisis ECMWF IFS · vía Open-Meteo')
+            ->assertJsonPath('estado_fuentes.gfs', 'http_429');
+
+        Http::assertSentCount(3);
     }
 
     public function test_el_pronostico_conserva_la_ultima_serie_fechada_al_fallar_los_modelos(): void
@@ -58,6 +90,7 @@ class PronosticoHorarioTest extends TestCaseConBD
                 'weather_code' => array_fill(0, 24, 3),
             ]])->push([], 503),
             'https://api.open-meteo.com/v1/gfs*' => Http::response([], 503),
+            'https://archive-api.open-meteo.com/v1/archive*' => Http::response([], 503),
         ]);
         $this->actingAs($this->usuario('Consulta'));
         $url = '/api/geo/pronostico/PE-PIU?horario=1&latitud=-5.17&longitud=-80.63';
@@ -69,7 +102,7 @@ class PronosticoHorarioTest extends TestCaseConBD
             ->assertJsonPath('consultado_en', '2026-12-05T13:00:00-05:00')
             ->assertJsonPath('pasos.0.mm', 2);
 
-        Http::assertSentCount(3);
+        Http::assertSentCount(6);
     }
 
     public function test_el_pronostico_horario_rechaza_el_punto_incompleto_con_422(): void
