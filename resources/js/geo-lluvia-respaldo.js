@@ -68,10 +68,13 @@ export function complementarLluvia(datos, directo) {
     const pronosticoNuevo = directo.horasPrevistas > datos.horasPrevistas
         || (datos.desactualizado && directo.horasPrevistas === 24);
     const respaldoUsado = pronosticoNuevo || acumulados.some((ventana, indice) => ventana !== datos.acumulados[indice]);
+    const respaldoCompleto = pronosticoNuevo && directo.horasPrevistas === 24
+        && acumulados.every((ventana, indice) => ventana === directo.acumulados[indice] && ventana.mm !== null);
     return {
         ...datos,
         ...(pronosticoNuevo ? { pasos: directo.pasos, horasPrevistas: directo.horasPrevistas, fuente: directo.fuente, disponible: true } : {}),
         acumulados,
+        desactualizado: Boolean(datos.desactualizado && !respaldoCompleto),
         consulta_directa_en: respaldoUsado ? directo.consultado_en : null,
     };
 }
