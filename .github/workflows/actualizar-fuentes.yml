@@ -2,7 +2,10 @@ name: Actualizar fuentes públicas de UrbanTwin
 
 on:
   schedule:
-    - cron: '7,37 * * * *'
+    - cron: '6,21,36,51 * * * *'
+  push:
+    branches: [main]
+    paths: [.github/workflows/actualizar-fuentes.yml]
   workflow_dispatch:
 
 permissions: {}
@@ -15,9 +18,10 @@ jobs:
   actualizar:
     if: github.repository == 'FRANKBKUP/ProIng-Urbatwin'
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     env:
       URBANTWIN_URL: https://urbantwin-peru.onrender.com
+      TZ: America/Lima
     steps:
       - name: Consultar y verificar las fuentes de lluvia y emergencias
         shell: bash
@@ -28,56 +32,59 @@ jobs:
               "${URBANTWIN_URL}/api/geo/$1"
           }
 
-          actualizar() {
-            local fuente="$1" ruta="$2" resultado
-            resultado="$(consultar "$ruta")" || return
-            if jq -e '(.disponible == true and .desactualizado == true) or .prensa_disponible == false' \
-              <<<"$resultado" >/dev/null; then
-              sleep 5
-              resultado="$(consultar "$ruta")" || return
-            fi
-            jq -re --arg fuente "$fuente" '
-              if .disponible == true and .desactualizado != true and (.consultado_en | type == "string") then
-                $fuente + " · consultado " + .consultado_en
-              else
-                error($fuente + " · fuente temporalmente indisponible")
-              end' <<<"$resultado"
-            if [[ "$ruta" == actualidad ]]; then
-              jq -re '
-                if .prensa_disponible == true and (.prensa_consultada_en | type == "string") then
-                  "RPP Noticias · consultado " + .prensa_consultada_en
+          resumir() {
+            local tipo="$1" etiqueta="$2" antiguedad="$3"
+            jq -re --arg tipo "$tipo" --arg etiqueta "$etiqueta" \
+              --arg minimo "$(date -d "$antiguedad minutes ago" '+%Y-%m-%dT%H:%M:%S%:z')" \
+              --arg maximo "$(date -d '2 minutes' '+%Y-%m-%dT%H:%M:%S%:z')" \
+              --arg corte "$(date '+%Y-%m-%dT%H:00:00%:z')" '
+                def vigente:
+                  type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}-05:00$")
+                  and . >= $minimo and . <= $maximo;
+                if .disponible != true or .desactualizado == true or (.consultado_en | vigente | not) then
+                  error("\($etiqueta) · fuente sin datos vigentes · última consulta \(.consultado_en // "sin fecha")")
+                elif $tipo == "actualidad" and
+                    (.prensa_disponible != true or .prensa_desactualizada == true or (.prensa_consultada_en | vigente | not)) then
+                  error("RPP Noticias · fuente sin datos vigentes · última consulta \(.prensa_consultada_en // "sin fecha")")
+                elif $tipo == "region" then
+                  if .horasPrevistas != 24 or
+                      ([.acumulados[]? | select(.completas == .horas and (.mm | type == "number") and .hasta == $corte) | .horas] | sort) != [24, 72] then
+                    error("\($etiqueta) · pronóstico o acumulados incompletos · proveedores \(.estado_fuentes // {})")
+                  else
+                    . as $datos | .acumulados[] |
+                    "\($etiqueta) \(.horas) h · \(.mm) mm · \(.fuente) · corte \(.hasta) · consultado \($datos.consultado_en) · pronóstico de \($datos.fuente)"
+                  end
                 else
-                  error("RPP Noticias · fuente temporalmente indisponible")
-                end' <<<"$resultado"
-            fi
+                  "\($etiqueta) · consultado \(.consultado_en)",
+                  (if $tipo == "actualidad" then "RPP Noticias · consultado \(.prensa_consultada_en)" else empty end)
+                end'
           }
 
-          actualizar "COEN–INDECI" "actualidad" &
-          coen=$!
-          actualizar "NOAA METAR" "lluvia/observada" &
-          noaa=$!
-          verificar_acumulados() {
-            local region="$1" resultado
-            resultado="$(consultar "pronostico/$region?horario=1")" || return
-            if jq -e '.desactualizado == true' <<<"$resultado" >/dev/null; then
-              sleep 12
-              resultado="$(consultar "pronostico/$region?horario=1")" || return
-            fi
-            jq -re --arg region "$region" --arg corte "$(TZ=America/Lima date '+%Y-%m-%dT%H:00:00%:z')" '
-              if .desactualizado != true and .horasPrevistas == 24 and ([.acumulados[]? | select(.completas == .horas and (.mm | type == "number") and .hasta == $corte) | .horas] | sort) == [24, 72] then
-                .fuente as $fuente | .acumulados[] |
-                "\($region) \(.horas) h · \(.mm) mm · \(.fuente) · corte \(.hasta) · pronóstico de \($fuente)"
-              else
-                error($region + " · pronóstico o acumulados incompletos o sin actualizar · " + ((.estado_fuentes // {}) | tostring))
-              end' <<<"$resultado"
+          verificar() {
+            local tipo="$1" etiqueta="$2" ruta="$3" antiguedad="$4" espera resultado resumen
+            for espera in 0 6 12; do
+              sleep "$espera"
+              if resultado="$(consultar "$ruta")" && resumen="$(resumir "$tipo" "$etiqueta" "$antiguedad" <<<"$resultado")"; then
+                printf '%s\n' "$resumen"
+                return 0
+              fi
+              printf '%s · comprobación fallida tras esperar %s s\n' "$etiqueta" "$espera" >&2
+            done
+            return 1
           }
+
           verificar_regiones() {
-            local estado_regiones=0
+            local region estado_regiones=0
             for region in PE-PIU PE-CUS PE-LOR; do
-              verificar_acumulados "$region" || estado_regiones=1
+              verificar region "$region" "pronostico/$region?horario=1" 17 || estado_regiones=1
             done
             return "$estado_regiones"
           }
+
+          verificar actualidad "COEN–INDECI" "actualidad" 7 &
+          coen=$!
+          verificar observada "NOAA METAR" "lluvia/observada" 7 &
+          noaa=$!
           verificar_regiones &
           lluvia=$!
           estado=0
