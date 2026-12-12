@@ -18,7 +18,7 @@
     <p class="geo-unidad">1 milímetro de lluvia (mm) equivale a 1 litro de agua por metro cuadrado. Por ejemplo, 10 mm son 10 litros sobre cada metro cuadrado.</p>
     <p id="geo-ficha-estado" role="status"></p>
     <aside class="geo-ayuda-contextual" aria-label="Ayuda de la ficha">
-        <p><strong>Cómo leer la ficha.</strong> Cada noticia identifica su zona, fecha y fuente. Las cifras se publican por informe.</p>
+        <p><strong>Cómo leer la ficha.</strong> El pronóstico y la serie anual representan un punto de referencia. Cada noticia corresponde a su zona, fecha y fuente. Las cifras de personas afectadas pertenecen a cada informe.</p>
         <button class="btn-sec" type="button" data-guia-contexto="ficha" aria-haspopup="dialog">Ayuda de la ficha</button>
     </aside>
     <div id="geo-ficha-evidencia"></div>

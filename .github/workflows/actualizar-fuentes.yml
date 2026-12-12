@@ -57,20 +57,28 @@ jobs:
           actualizar "NOAA METAR" "lluvia/observada" &
           noaa=$!
           verificar_acumulados() {
-            local resultado
-            resultado="$(consultar 'pronostico/PE-PIU?horario=1')" || return
+            local region="$1" resultado
+            resultado="$(consultar "pronostico/$region?horario=1")" || return
             if jq -e '.desactualizado == true' <<<"$resultado" >/dev/null; then
               sleep 12
-              resultado="$(consultar 'pronostico/PE-PIU?horario=1')" || return
+              resultado="$(consultar "pronostico/$region?horario=1")" || return
             fi
-            jq -re --arg corte "$(TZ=America/Lima date '+%Y-%m-%dT%H:00:00%:z')" '
-              if .desactualizado != true and ([.acumulados[]? | select(.completas == .horas and (.mm | type == "number") and .hasta == $corte) | .horas] | sort) == [24, 72] then
-                .acumulados[] | "Piura \(.horas) h · \(.mm) mm · \(.fuente) · corte \(.hasta)"
+            jq -re --arg region "$region" --arg corte "$(TZ=America/Lima date '+%Y-%m-%dT%H:00:00%:z')" '
+              if .desactualizado != true and .horasPrevistas == 24 and ([.acumulados[]? | select(.completas == .horas and (.mm | type == "number") and .hasta == $corte) | .horas] | sort) == [24, 72] then
+                .fuente as $fuente | .acumulados[] |
+                "\($region) \(.horas) h · \(.mm) mm · \(.fuente) · corte \(.hasta) · pronóstico de \($fuente)"
               else
-                error("Acumulados de Piura incompletos o sin actualizar · " + ((.estado_fuentes // {}) | tostring))
+                error($region + " · pronóstico o acumulados incompletos o sin actualizar · " + ((.estado_fuentes // {}) | tostring))
               end' <<<"$resultado"
           }
-          verificar_acumulados &
+          verificar_regiones() {
+            local estado_regiones=0
+            for region in PE-PIU PE-CUS PE-LOR; do
+              verificar_acumulados "$region" || estado_regiones=1
+            done
+            return "$estado_regiones"
+          }
+          verificar_regiones &
           lluvia=$!
           estado=0
           wait "$coen" || estado=1

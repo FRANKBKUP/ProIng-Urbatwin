@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -15,6 +16,10 @@ class PronosticoRegional
     private const PRONOSTICO = 'https://api.open-meteo.com/v1/forecast';
 
     private const RESPALDO = 'https://api.open-meteo.com/v1/gfs';
+
+    private const CORRIDAS = 'https://previous-runs-api.open-meteo.com/v1/forecast';
+
+    private const FUENTE_CORRIDAS = 'Open-Meteo · última corrida del modelo';
 
     private const ARCHIVO = 'https://archive-api.open-meteo.com/v1/archive';
 
@@ -48,7 +53,7 @@ class PronosticoRegional
             $lugar = $referencia->nombre;
             $punto = $this->coordenadas($referencia);
         }
-        $clave = 'lluvia:horaria:v2:'.$punto['latitude'].':'.$punto['longitude'];
+        $clave = 'lluvia:horaria:v3:'.$punto['latitude'].':'.$punto['longitude'];
         $horario = $this->conCache($clave, 'pasos', 15, function () use ($punto): array {
             $corte = CarbonImmutable::now(self::ZONA_HORARIA)->startOfHour();
             $parametros = $punto + ['hourly' => 'precipitation,weather_code', 'past_hours' => 72, 'forecast_hours' => 25];
@@ -56,10 +61,15 @@ class PronosticoRegional
             $principal = $this->solicitar(self::PRONOSTICO, $parametros, 4);
             $horario = $this->normalizarHoras($principal['datos'], $corte, $fuente);
             $estados = ['open_meteo' => $principal['estado']];
-            if ($horario['horasPrevistas'] < 24 || $horario['acumulados'][1]['mm'] === null) {
-                $fuenteAlternativa = 'NOAA GFS · vía Open-Meteo';
-                $respaldo = $this->solicitar(self::RESPALDO, $parametros, 4);
-                $estados['gfs'] = $respaldo['estado'];
+            foreach ([
+                'gfs' => [self::RESPALDO, 'NOAA GFS · vía Open-Meteo'],
+                'corridas' => [self::CORRIDAS, self::FUENTE_CORRIDAS],
+            ] as $proveedor => [$url, $fuenteAlternativa]) {
+                if ($horario['horasPrevistas'] === 24 && $horario['acumulados'][1]['mm'] !== null) {
+                    break;
+                }
+                $respaldo = $this->solicitar($url, $parametros, 4);
+                $estados[$proveedor] = $respaldo['estado'];
                 $alternativa = $this->normalizarHoras($respaldo['datos'], $corte, $fuenteAlternativa);
                 $horario['acumulados'] = $this->mejoresAcumulados($horario['acumulados'], $alternativa['acumulados']);
                 if ($alternativa['horasPrevistas'] > $horario['horasPrevistas']) {
@@ -188,7 +198,7 @@ class PronosticoRegional
 
     public function mapa(string $codigo): array
     {
-        return $this->conCache("lluvia:mapa:v2:$codigo", 'pasos', 20, function () use ($codigo) {
+        return $this->conCache("lluvia:mapa:v3:$codigo", 'pasos', 15, function () use ($codigo) {
             abort_unless($codigo === 'PE' || DB::table('geo.departamentos')->where('codigo', $codigo)->exists(), 404);
 
             $puntos = $this->puntos($codigo === 'PE' ? 'geo.departamentos' : 'geo.provincias')
@@ -202,58 +212,82 @@ class PronosticoRegional
             }
 
             $coordenadas = $puntos->map(fn (object $punto) => $this->coordenadas($punto));
-            $respuesta = $this->pedir(self::PRONOSTICO, [
+            $parametros = [
                 'latitude' => $coordenadas->pluck('latitude')->implode(','),
                 'longitude' => $coordenadas->pluck('longitude')->implode(','),
                 'hourly' => 'precipitation',
                 'forecast_hours' => 24,
-            ]);
-
-            $lugares = isset($respuesta['hourly']) ? [$respuesta] : $respuesta;
-            $pasos = [];
-            foreach ($puntos as $indice => $punto) {
-                $horas = $lugares[$indice]['hourly'] ?? [];
-                foreach (array_slice($horas['time'] ?? [], 0, 24, true) as $hora => $fecha) {
-                    $mm = $horas['precipitation'][$hora] ?? null;
-                    if (is_string($fecha) && is_numeric($mm) && $mm >= 0) {
-                        $pasos[$fecha][] = ['codigo' => $punto->codigo, 'nombre' => $punto->nombre,
-                            'lon' => (float) $punto->longitud, 'lat' => (float) $punto->latitud, 'mm' => (float) $mm];
-                    }
-                }
-            }
-            ksort($pasos);
-            $serie = [];
-            foreach ($pasos as $fecha => $muestras) {
-                $serie[] = ['fecha' => $fecha, 'muestras' => $muestras];
+            ];
+            $fuente = 'Open-Meteo';
+            $serie = $this->serieMapa($puntos, $this->pedir(self::PRONOSTICO, $parametros, 5));
+            if ($serie === []) {
+                $serie = $this->serieMapa($puntos, $this->pedir(self::CORRIDAS, $parametros, 5));
+                $fuente = self::FUENTE_CORRIDAS;
             }
 
-            return ['disponible' => $serie !== [], 'pasos' => $serie, 'puntos' => $puntos->count(),
+            return ['disponible' => $serie !== [], 'pasos' => $serie, 'puntos' => $puntos->count(), 'fuente' => $fuente,
                 'consultado_en' => now(self::ZONA_HORARIA)->toIso8601String()];
         });
     }
 
-    private function diario(string $codigo, int $horizonte): array
+    private function serieMapa(Collection $puntos, array $respuesta): array
     {
-        return $this->conCache("lluvia:diaria:v1:$codigo:$horizonte", 'dias', 20, function () use ($codigo, $horizonte) {
-            $lugar = $this->referencia($codigo);
-            $diario = $this->pedir(self::PRONOSTICO, $this->coordenadas($lugar) + [
-                'daily' => 'precipitation_sum,precipitation_probability_max',
-                'forecast_days' => $horizonte,
-            ])['daily'] ?? [];
-
-            $dias = [];
-            foreach (array_slice($diario['time'] ?? [], 0, $horizonte, true) as $indice => $fecha) {
-                $mm = $diario['precipitation_sum'][$indice] ?? null;
-                $probabilidad = $diario['precipitation_probability_max'][$indice] ?? null;
+        $lugares = isset($respuesta['hourly']) ? [$respuesta] : $respuesta;
+        $pasos = [];
+        foreach ($puntos as $indice => $punto) {
+            $horas = $lugares[$indice]['hourly'] ?? [];
+            foreach (array_slice($horas['time'] ?? [], 0, 24, true) as $hora => $fecha) {
+                $mm = $horas['precipitation'][$hora] ?? null;
                 if (is_string($fecha) && is_numeric($mm) && $mm >= 0) {
-                    $dias[] = ['fecha' => $fecha, 'mm' => (float) $mm,
-                        'probabilidad' => is_numeric($probabilidad) ? (int) $probabilidad : null];
+                    $pasos[$fecha][] = ['codigo' => $punto->codigo, 'nombre' => $punto->nombre,
+                        'lon' => (float) $punto->longitud, 'lat' => (float) $punto->latitud, 'mm' => (float) $mm];
                 }
             }
+        }
+        ksort($pasos);
+        $serie = [];
+        foreach ($pasos as $fecha => $muestras) {
+            $serie[] = ['fecha' => $fecha, 'muestras' => $muestras];
+        }
 
-            return ['lugar' => $lugar->nombre, 'punto' => $this->coordenadas($lugar), 'disponible' => $dias !== [],
-                'dias' => $dias, 'consultado_en' => now(self::ZONA_HORARIA)->toIso8601String()];
+        return $serie;
+    }
+
+    private function diario(string $codigo, int $horizonte): array
+    {
+        return $this->conCache("lluvia:diaria:v2:$codigo:$horizonte", 'dias', 15, function () use ($codigo, $horizonte) {
+            $lugar = $this->referencia($codigo);
+            $punto = $this->coordenadas($lugar);
+            $parametros = $punto + [
+                'daily' => 'precipitation_sum,precipitation_probability_max',
+                'forecast_days' => $horizonte,
+            ];
+            $fuente = 'Open-Meteo';
+            $dias = $this->normalizarDias($this->pedir(self::PRONOSTICO, $parametros, 5), $horizonte);
+            if ($dias === []) {
+                $dias = $this->normalizarDias($this->pedir(self::CORRIDAS, $parametros, 5), $horizonte);
+                $fuente = self::FUENTE_CORRIDAS;
+            }
+
+            return ['lugar' => $lugar->nombre, 'punto' => $punto, 'disponible' => $dias !== [], 'fuente' => $fuente,
+                'dias' => $dias, 'dias_esperados' => $horizonte, 'consultado_en' => now(self::ZONA_HORARIA)->toIso8601String()];
         });
+    }
+
+    private function normalizarDias(array $respuesta, int $horizonte): array
+    {
+        $diario = $respuesta['daily'] ?? [];
+        $dias = [];
+        foreach (array_slice($diario['time'] ?? [], 0, $horizonte, true) as $indice => $fecha) {
+            $mm = $diario['precipitation_sum'][$indice] ?? null;
+            $probabilidad = $diario['precipitation_probability_max'][$indice] ?? null;
+            if (is_string($fecha) && is_numeric($mm) && $mm >= 0) {
+                $dias[] = ['fecha' => $fecha, 'mm' => (float) $mm,
+                    'probabilidad' => is_numeric($probabilidad) ? (int) $probabilidad : null];
+            }
+        }
+
+        return $dias;
     }
 
     private function referencia(string $codigo, ?string $departamento = null): object

@@ -236,7 +236,10 @@ class AtlasTerritorialTest extends TestCaseConBD
             VALUES ('PIU01', 'PE-PIU', 'Provincia de referencia', repeat('a', 64), ST_Multi(ST_MakeEnvelope(-80.9, -5.6, -80.4, -5.2, 4326)))
             SQL);
         Http::preventStrayRequests();
-        Http::fake(['https://api.open-meteo.com/v1/forecast*' => Http::response([], 503)]);
+        Http::fake([
+            'https://api.open-meteo.com/v1/forecast*' => Http::response([], 503),
+            'https://previous-runs-api.open-meteo.com/v1/forecast*' => Http::response([], 503),
+        ]);
         $this->actingAs($this->usuario('Consulta'))->getJson('/api/geo/lluvia/pronostico/PIU01')->assertOk()
             ->assertJsonPath('lugar', 'Provincia de referencia')->assertJsonPath('disponible', false)
             ->assertJsonCount(0, 'dias');
@@ -249,7 +252,9 @@ class AtlasTerritorialTest extends TestCaseConBD
         Http::preventStrayRequests();
         Http::fake(['https://api.open-meteo.com/v1/forecast*' => Http::sequence()
             ->push(['hourly' => ['time' => ['2026-11-24T06:00'], 'precipitation' => [3.2]]])
-            ->push([], 429)]);
+            ->push([], 429),
+            'https://previous-runs-api.open-meteo.com/v1/forecast*' => Http::response([], 429),
+        ]);
         $this->actingAs($this->usuario('Consulta'));
 
         $url = '/api/geo/lluvia/mapa/PE';
@@ -259,7 +264,31 @@ class AtlasTerritorialTest extends TestCaseConBD
             ->assertJsonPath('desactualizado', true)
             ->assertJsonPath('consultado_en', $anterior['consultado_en'])
             ->assertJsonPath('pasos.0.muestras.0.mm', 3.2);
-        Http::assertSentCount(2);
+        Http::assertSentCount(3);
+    }
+
+    public function test_cusco_conserva_el_pronostico_diario_y_el_mapa_al_fallar_la_fuente_principal(): void
+    {
+        DB::insert("INSERT INTO geo.departamentos (codigo, nombre, geom)
+            VALUES ('PE-CUS', 'Cusco', ST_Multi(ST_MakeEnvelope(-73, -14, -71, -12, 4326)))");
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.open-meteo.com/v1/forecast*' => Http::response([], 429),
+            'https://previous-runs-api.open-meteo.com/v1/forecast*' => Http::response([
+                'daily' => ['time' => ['2026-12-05', '2026-12-06'], 'precipitation_sum' => [0, 2.5], 'precipitation_probability_max' => [0, null]],
+                'hourly' => ['time' => ['2026-12-05T06:00'], 'precipitation' => [0]],
+            ]),
+        ]);
+
+        $this->getJson('/api/geo/lluvia/pronostico/PE-CUS')->assertOk()
+            ->assertJsonPath('lugar', 'Cusco')->assertJsonPath('fuente', 'Open-Meteo · última corrida del modelo')
+            ->assertJsonPath('dias_esperados', 7)->assertJsonCount(2, 'dias')
+            ->assertJsonPath('dias.0.mm', 0)->assertJsonPath('dias.1.mm', 2.5)->assertJsonPath('dias.1.probabilidad', null);
+        $this->getJson('/api/geo/lluvia/mapa/PE-CUS')->assertOk()
+            ->assertJsonPath('fuente', 'Open-Meteo · última corrida del modelo')
+            ->assertJsonPath('pasos.0.muestras.0.codigo', 'PE-CUS')
+            ->assertJsonPath('pasos.0.muestras.0.mm', 0);
+        Http::assertSentCount(4);
     }
 
     public function test_el_mapa_responde_con_la_serie_guardada_antes_de_exponer_la_actualizacion(): void

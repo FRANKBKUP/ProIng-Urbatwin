@@ -10,6 +10,7 @@ const vacio = { type: 'FeatureCollection', features: [] };
 const horaPeru = new Intl.DateTimeFormat('es-PE', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Lima' });
 const numero = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 });
 const intervaloHorario = 5 * 60_000;
+const intervaloSatelital = 10 * 60_000;
 const fuentePuntos = 'precipitacion-mapa';
 const capaMuestras = 'precipitacion-muestras';
 const capaRaster = 'precipitacion-satelital';
@@ -17,27 +18,32 @@ const centroPiura = [-80.6328, -5.1945];
 const modosLluvia = {
     observada: {
         titulo: 'Tiempo observado en estaciones',
-        unidad: 'Observaciones puntuales de aeropuertos. El reporte describe el tiempo y puede incluir lluvia o tormenta sin indicar cuántos mm cayeron.',
+        unidad: 'Observaciones en aeropuertos publicadas por NOAA (METAR).',
+        orientacion: 'Cada círculo es una estación. Su color indica el fenómeno reportado cerca de ese punto. Toca el círculo para leer cuándo se observó.',
         escala: escalaObservada,
     },
     satelite: {
         titulo: 'Precipitación satelital',
-        unidad: 'Intensidad estimada en mm/h a escala de unos 10 km. NASA publica esta imagen varias horas después de la observación. Hora de Perú.',
+        unidad: 'Intensidad estimada en milímetros por hora (mm/h), a escala de unos 10 km.',
+        orientacion: 'Los colores más oscuros marcan mayor intensidad. Cada imagen tiene su propia hora y NASA suele publicarla unas cuatro horas después. Consulta el acumulado si quieres saber cuánto llovió en 24 o 72 horas.',
         escala: escalasSatelitales.satelite,
     },
     inundacion: {
         titulo: 'Agua superficial',
-        unidad: 'Observaciones de dos días a escala aproximada de 375 m. Las nubes limitan la cobertura.',
+        unidad: 'Detección satelital sobre dos días, a escala aproximada de 375 m.',
+        orientacion: 'Compara las categorías de agua con la leyenda. El gris marca datos insuficientes. Para ver cierres y restricciones reportados, usa Vías y zonas afectadas.',
         escala: escalasSatelitales.inundacion,
     },
     pronostico: {
         titulo: 'Pronóstico por localidad',
         unidad: 'Acumulados estimados para cada localidad y hora.',
+        orientacion: '',
         escala: [],
     },
     episodio: {
         titulo: 'Lluvia medida en Piura',
         unidad: 'Acumulado en 24 h en estaciones. Episodio del 26 al 29 de noviembre de 2026.',
+        orientacion: 'Toca una estación para ver la medición y su boletín. Usa el control de fechas para comparar los días del episodio.',
         escala: [['#2387bd', '< 25 mm'], ['#137b72', '25–< 60 mm'], ['#c26a20', '60–< 100 mm'], ['#b6214c', '≥ 100 mm']],
     },
 };
@@ -52,6 +58,7 @@ export function iniciarLluviaMapa(visor, pedir) {
     const observada = iniciarLluviaObservada(visor, pedir);
     const pronostico = el('pronostico-abrir');
     const lluviaAcumulada = el('lluvia-acumulada-abrir');
+    const acumuladaNacional = el('acumulada-nacional');
     const acumulados = el('lluvia-acumulados');
     const tormentas = el('lluvia-tormenta');
     const regionPronostico = el('pronostico-region');
@@ -80,6 +87,7 @@ export function iniciarLluviaMapa(visor, pedir) {
     const inicio = new URLSearchParams(window.location.search).get('lluvia');
     const seriesConsultadas = new Map();
     let mapa, solicitud, reloj, refresco;
+    let ultimaConsulta = 0;
     let modo = 'satelite';
     let region = regionAtlas.value || 'PE';
     let pasos = [];
@@ -132,7 +140,7 @@ export function iniciarLluviaMapa(visor, pedir) {
     function cambiarRegion(codigo) {
         const siguiente = codigo || 'PE';
         regionLluvia.value = codigo || '';
-        regionPronostico.value = codigo || episodioPiura.region;
+        if (!dialogo.open) regionPronostico.value = codigo || '';
         if (region === siguiente) return;
         region = siguiente;
         if (modo === 'pronostico' && dialogo.open) return;
@@ -143,10 +151,13 @@ export function iniciarLluviaMapa(visor, pedir) {
 
     function marcarModo() {
         lineaTiempo.dataset.fuente = modo;
-        const { titulo, unidad, escala } = modosLluvia[modo];
+        const { titulo, unidad, orientacion, escala } = modosLluvia[modo];
         const satelite = capasSatelitales[modo];
         el('tiempo-titulo').textContent = titulo;
         el('tiempo-unidad').textContent = unidad;
+        el('tiempo-interpretacion').textContent = orientacion;
+        el('lluvia-lectura-titulo').textContent = titulo;
+        el('lluvia-lectura-corte').textContent = modo === 'observada' ? 'Toca una estación para ver su hora.' : '';
         for (const boton of modos) boton.setAttribute('aria-pressed', String(boton.dataset.lluviaModo === modo));
         el('tiempo-escala').replaceChildren(...escala.map(([color, nombre]) => {
             const item = document.createElement('li');
@@ -168,6 +179,7 @@ export function iniciarLluviaMapa(visor, pedir) {
     function mostrarPanel(visible) {
         const cambio = lineaTiempo.hidden === visible;
         lineaTiempo.hidden = !visible;
+        el('lluvia-lectura-mapa').hidden = !visible;
         visor.classList.toggle('geo-lluvia-abierta', visible);
         casilla.checked = visible;
         abrir.setAttribute('aria-expanded', String(visible));
@@ -186,13 +198,15 @@ export function iniciarLluviaMapa(visor, pedir) {
         if (!enMapa) restablecer();
         cargar();
         clearInterval(refresco);
-        if (capasSatelitales[modo]) {
-            refresco = setInterval(() => { if (!document.hidden && !reloj) cargar(true); }, 10 * 60_000);
-        } else if (!enMapa) {
-            refresco = setInterval(() => {
-                if (!document.hidden && dialogo.open) cargar(true);
-            }, intervaloHorario);
-        }
+        if (capasSatelitales[modo] || !enMapa) refresco = setInterval(actualizarSiVisible, intervaloHorario);
+    }
+
+    function actualizarSiVisible() {
+        if (document.hidden || reloj) return;
+        const horarioVisible = modo === 'pronostico' && dialogo.open && regionPronostico.value;
+        const sateliteVisible = capasSatelitales[modo] && !lineaTiempo.hidden;
+        if ((horarioVisible || sateliteVisible)
+            && Date.now() - ultimaConsulta >= (horarioVisible ? intervaloHorario : intervaloSatelital)) cargar(true);
     }
 
     function detener() {
@@ -239,7 +253,7 @@ export function iniciarLluviaMapa(visor, pedir) {
     }
 
     function referenciaPronostico() {
-        const codigo = regionPronostico.value || episodioPiura.region;
+        const codigo = regionPronostico.value;
         const seleccion = seleccionPronostico?.regionCodigo === codigo ? seleccionPronostico : undefined;
         const url = new URL(visor.dataset.pronostico + '/' + encodeURIComponent(codigo), window.location.origin);
         url.searchParams.set('horario', '1');
@@ -254,6 +268,10 @@ export function iniciarLluviaMapa(visor, pedir) {
 
     async function actualizarLocalidades(codigo) {
         puntoPronostico.disabled = true;
+        if (!codigo) {
+            puntoPronostico.replaceChildren(new Option('Elige primero una región', ''));
+            return;
+        }
         catalogoDistritos ??= pedir(visor.dataset.distritos).then(datos => { distritos = datos.distritos; }).catch(() => { catalogoDistritos = null; });
         await catalogoDistritos;
         if (!dialogo.open || codigo !== regionPronostico.value) return;
@@ -322,13 +340,19 @@ export function iniciarLluviaMapa(visor, pedir) {
             el('lluvia-dialogo-periodo').textContent = 'Consultando datos horarios…';
             el('pronostico-region-etiqueta').hidden = false;
             el('lluvia-punto-etiqueta').hidden = false;
+            el('lluvia-frecuencia').hidden = false;
             tramos.hidden = tormentas.hidden = true;
             acumulados.hidden = !abrirAcumulados;
             grafico.replaceChildren();
             fuentes.replaceChildren();
-            mostrarAcumulados([], codigo);
+            if (codigo) mostrarAcumulados([], codigo);
             if (!dialogo.open) dialogo.showModal();
             actualizarLocalidades(codigo);
+        }
+        if (!codigo) {
+            acumulados.hidden = true;
+            el('lluvia-dialogo-periodo').textContent = 'Elige una región y una localidad para consultar sus datos.';
+            return;
         }
 
         try {
@@ -415,7 +439,7 @@ export function iniciarLluviaMapa(visor, pedir) {
             tarjetas.append(tarjeta);
         }
         const fuente = document.createElement('p');
-        fuente.textContent = ventanas?.length ? 'Estimación del modelo para este punto. 1 mm equivale a 1 litro por m².'
+        fuente.textContent = ventanas?.length ? 'Estimación de lluvia hasta la hora de corte, en este punto. 1 mm equivale a 1 litro por m². Un total de 0 mm corresponde a horas con datos y sin precipitación estimada.'
             : ventanas ? 'Consultando el acumulado reciente del modelo…' : 'Acumulado reciente del modelo sin datos disponibles.';
         acumulados.replaceChildren(titulo, tarjetas, fuente);
         if (codigo !== episodioPiura.region) return;
@@ -474,6 +498,7 @@ export function iniciarLluviaMapa(visor, pedir) {
         }
         const control = new AbortController();
         solicitud = control;
+        ultimaConsulta = Date.now();
         if (modo === 'pronostico') return cargarPronostico(control, conservar);
         const clave = modo;
         const satelite = capasSatelitales[modo];
@@ -495,6 +520,7 @@ export function iniciarLluviaMapa(visor, pedir) {
             if (satelite) {
                 const ultimo = pasos.at(-1);
                 estado.textContent = satelite.nombre + ' · último fotograma anunciado: ' + (ultimo.etiqueta ?? fechaLocal(ultimo.fecha))
+                    + (datos.consultado ? ' · fuente consultada ' + horaPeru.format(datos.consultado) : '')
                     + (datos.desactualizado ? ' · actualización pendiente.' : '.');
             }
             faltaConsulta = Boolean(datos.desactualizado);
@@ -573,6 +599,7 @@ export function iniciarLluviaMapa(visor, pedir) {
         hora.value = indice;
         const texto = paso.etiqueta ?? fechaLocal(paso.fecha);
         el('hora-actual').textContent = texto;
+        el('lluvia-lectura-corte').textContent = satelite?.diario ? 'Fecha de la imagen · ' + texto : 'Corte mostrado · ' + texto;
         hora.setAttribute('aria-valuetext', texto);
         anterior.disabled = indice === 0;
         siguiente.disabled = indice === pasos.length - 1;
@@ -624,6 +651,7 @@ export function iniciarLluviaMapa(visor, pedir) {
         const puntos = new Map(pasos.flatMap(item => item.muestras).map(item => [item.codigo, item]));
         const muestra = puntos.get(codigo);
         el('pronostico-region-etiqueta').hidden = el('lluvia-punto-etiqueta').hidden = true;
+        el('lluvia-frecuencia').hidden = true;
         tramos.hidden = acumulados.hidden = tormentas.hidden = true;
         fuentes.replaceChildren();
         el('lluvia-dialogo-titulo').textContent = muestra ? 'Lluvia en ' + muestra.nombre : 'Precipitación por estación';
@@ -670,20 +698,24 @@ export function iniciarLluviaMapa(visor, pedir) {
         mapa?.easeTo({ center: centroPiura, zoom: 9, duration: reducir.matches ? 0 : 420 });
         el('tiempo-titulo').focus({ preventScroll: true });
     });
-    function abrirMeteorologia(boton, mostrarAcumulado) {
+    function abrirMeteorologia(boton, mostrarAcumulado, soloPiura = false) {
         activadorMeteorologia = boton;
         abrirAcumulados = mostrarAcumulado;
-        seleccionPronostico = territorioSeleccionado;
-        regionPronostico.value = territorioSeleccionado?.regionCodigo || regionAtlas.value || episodioPiura.region;
+        seleccionPronostico = soloPiura ? undefined : territorioSeleccionado;
+        regionPronostico.value = soloPiura ? episodioPiura.region : territorioSeleccionado?.regionCodigo || regionAtlas.value;
         elegirModo('pronostico');
     }
 
     pronostico.addEventListener('click', () => abrirMeteorologia(pronostico, false));
     if (lluviaAcumulada) {
         lluviaAcumulada.disabled = false;
-        lluviaAcumulada.addEventListener('click', () => abrirMeteorologia(lluviaAcumulada, true));
+        lluviaAcumulada.addEventListener('click', () => abrirMeteorologia(lluviaAcumulada, true, true));
     }
-    regionPronostico.replaceChildren(...[...regionAtlas.options].filter(opcion => opcion.value).map(opcion => opcion.cloneNode(true)));
+    acumuladaNacional.disabled = false;
+    acumuladaNacional.addEventListener('click', () => abrirMeteorologia(acumuladaNacional, true));
+    regionPronostico.replaceChildren(new Option('Elige una región', ''),
+        ...[...regionAtlas.options].filter(opcion => opcion.value).map(opcion => opcion.cloneNode(true)));
+    document.addEventListener('visibilitychange', actualizarSiVisible);
     regionPronostico.addEventListener('change', () => {
         seleccionPronostico = undefined;
         cargar();
@@ -692,7 +724,7 @@ export function iniciarLluviaMapa(visor, pedir) {
     visor.addEventListener('territorio:seleccion', evento => {
         territorioSeleccionado = evento.detail;
         seleccionPronostico = territorioSeleccionado;
-        regionPronostico.value = territorioSeleccionado.regionCodigo || episodioPiura.region;
+        regionPronostico.value = territorioSeleccionado.regionCodigo || regionAtlas.value;
         if (modo === 'pronostico' && dialogo.open && claveHorariaActiva !== String(referenciaPronostico().url)) cargar();
     });
     pronostico.disabled = false;
@@ -755,7 +787,7 @@ export function iniciarLluviaMapa(visor, pedir) {
         }
     });
     regionLluvia.value = regionAtlas.value;
-    regionPronostico.value = regionAtlas.value || episodioPiura.region;
+    regionPronostico.value = regionAtlas.value;
 
     return { conectar, cambiarRegion, inspeccionar, detener, encuadrarSiActivo(encuadrarAtlas) {
         if (inicio === 'piura') elegirModo('episodio');

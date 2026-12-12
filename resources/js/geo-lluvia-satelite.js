@@ -123,7 +123,7 @@ export function fechasSatelitales(dominio, capa, ahora = Date.now()) {
 export async function observaciones(capa, signal) {
     signal.throwIfAborted();
     const anterior = dominiosConsultados.get(capa.capa);
-    if (anterior && Date.now() - anterior.consultado < 5 * 60_000) return { pasos: anterior.pasos };
+    if (anterior && Date.now() - anterior.consultado < 5 * 60_000) return anterior;
     const parametros = new URLSearchParams({
         SERVICE: 'WMTS', REQUEST: 'DescribeDomains', VERSION: '1.0.0',
         LAYER: capa.capa, TILEMATRIXSET: matriz(capa),
@@ -136,11 +136,12 @@ export async function observaciones(capa, signal) {
         const dominio = [...xml.getElementsByTagNameNS('*', 'Domain')].map(nodo => nodo.textContent).join(',');
         const pasos = fechasSatelitales(dominio, capa);
         if (!pasos.length) throw new Error('NASA no reportó imágenes disponibles');
-        dominiosConsultados.set(capa.capa, { pasos, consultado: Date.now() });
-        return { pasos };
+        const datos = { pasos, consultado: Date.now() };
+        dominiosConsultados.set(capa.capa, datos);
+        return datos;
     } catch (error) {
         signal.throwIfAborted();
-        if (anterior && Date.now() - anterior.consultado < hora) return { pasos: anterior.pasos, desactualizado: true };
+        if (anterior && Date.now() - anterior.consultado < hora) return { ...anterior, desactualizado: true };
         throw error;
     }
 }

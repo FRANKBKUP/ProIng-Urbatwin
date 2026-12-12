@@ -55,15 +55,19 @@
         <nav class="geo-rutas" aria-label="Acciones principales del visor">
             <button class="btn-sec" type="button" data-observatorio="actualidad" aria-pressed="true" aria-controls="geo-panel-lectura" aria-labelledby="geo-accion-actualidad" aria-describedby="geo-ayuda-actualidad">
                 <span class="geo-ruta-icono"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/></svg></span>
-                <span><strong id="geo-accion-actualidad">Ver reportes recientes</strong><small id="geo-ayuda-actualidad">Filtra por región y fecha</small></span>
+                <span><strong id="geo-accion-actualidad">Ver reportes recientes</strong><small id="geo-ayuda-actualidad">Incidentes y noticias por zona</small></span>
             </button>
             <button class="btn-sec" type="button" data-observatorio="historico" aria-pressed="false" aria-controls="geo-panel-lectura" aria-labelledby="geo-accion-historico" aria-describedby="geo-ayuda-historico">
                 <span class="geo-ruta-icono"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="15" rx="2"/><path d="M8 3v5m8-5v5M4 11h16m-12 4h4m-4 3h6"/></svg></span>
-                <span><strong id="geo-accion-historico">Explorar el histórico</strong><small id="geo-ayuda-historico">Episodios de El Niño</small></span>
+                <span><strong id="geo-accion-historico">Explorar el histórico</strong><small id="geo-ayuda-historico">Episodios de años anteriores</small></span>
             </button>
             <button class="btn-sec" id="geo-lluvia-abrir" type="button" aria-controls="geo-tiempo" aria-expanded="false" aria-labelledby="geo-accion-lluvia" aria-describedby="geo-ayuda-lluvia" disabled>
                 <span class="geo-ruta-icono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15a4 4 0 1 1 1-7 6 6 0 0 1 11 2 3 3 0 1 1 1 5M8 18l-1 2m5-2-1 2m5-2-1 2"/></svg></span>
                 <span><strong id="geo-accion-lluvia">Ver mapa de lluvias</strong><small id="geo-ayuda-lluvia">Cargando mapa…</small></span>
+            </button>
+            <button class="btn-sec" type="button" id="geo-acumulada-nacional" aria-haspopup="dialog" aria-labelledby="geo-accion-acumulada" aria-describedby="geo-ayuda-acumulada" disabled>
+                <span class="geo-ruta-icono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-2.8 4.8-6 7.6-6 11a6 6 0 0 0 12 0c0-3.4-3.2-6.2-6-11ZM9 15a3 3 0 0 0 3 3"/></svg></span>
+                <span><strong id="geo-accion-acumulada">Cuánto llovió</strong><small id="geo-ayuda-acumulada">Acumulado de 24 y 72 horas</small></span>
             </button>
             <button class="btn-sec" type="button" id="geo-pronostico-abrir" aria-haspopup="dialog" aria-labelledby="geo-accion-pronostico" aria-describedby="geo-ayuda-pronostico" disabled>
                 <span class="geo-ruta-icono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 4 1 5-6M16 6h4v4"/></svg></span>
@@ -101,7 +105,7 @@
             </details>
             <p id="geo-mapa-estado" class="geo-mapa-estado" role="status">Cargando mapa…</p>
             <p id="geo-ambito-reporte" class="geo-ambito-reporte" role="status" hidden></p>
-            <p id="geo-regiones-reportes" class="geo-regiones-reportes" hidden><i aria-hidden="true"></i> Regiones con reportes</p>
+            <p id="geo-regiones-reportes" class="geo-regiones-reportes" hidden><i aria-hidden="true"></i> Regiones con reportes en el filtro actual</p>
             <button type="button" class="btn geo-boton-punto" id="geo-ver-punto" aria-haspopup="dialog" hidden>Ver ficha del punto</button>
             <div class="geo-civico-mapa" id="geo-ciudadania-mapa" hidden>
                 <p id="geo-ciudadania-instruccion" role="status"></p>
@@ -116,10 +120,15 @@
             </aside>
             <p id="geo-medida" class="geo-medida" role="status" hidden></p>
             <div class="geo-legend geo-legend-huella" aria-label="Leyenda de huellas">
+                <strong>Extensión del evento seleccionado</strong>
                 <span><i class="geo-muestra peligro"></i><span id="geo-leyenda-peligro">Huella de inundación</span></span>
                 <span><i class="geo-muestra cobertura"></i>Área analizada</span>
             </div>
             <div id="geo-atlas-leyenda" class="geo-legend geo-legend-atlas" aria-label="Leyenda de la capa"></div>
+            <aside class="geo-lectura-mapa" id="geo-lluvia-lectura-mapa" aria-label="Capa meteorológica visible" hidden>
+                <strong id="geo-lluvia-lectura-titulo"></strong>
+                <span id="geo-lluvia-lectura-corte"></span>
+            </aside>
 
         </section>
 
@@ -155,8 +164,8 @@
                     <ul class="geo-tiempo-escala" id="geo-tiempo-escala"></ul>
                     <p class="geo-lluvia-unidad" id="geo-tiempo-unidad"></p>
                 </section>
-                <aside class="geo-ayuda-contextual" aria-label="Ayuda del mapa">
-                    <p><strong>Qué muestra el mapa.</strong> Las estaciones informan sobre su entorno inmediato. La lluvia satelital estima la precipitación. Agua superficial muestra dónde el satélite detectó agua.</p>
+                <aside class="geo-ayuda-contextual" aria-label="Cómo interpretar esta capa">
+                    <p id="geo-tiempo-interpretacion"></p>
                     <button class="btn-sec" type="button" data-guia-contexto="capas" aria-haspopup="dialog">Ayuda del mapa</button>
                 </aside>
                 <div class="geo-tiempo-controles" id="geo-tiempo-controles" hidden>
@@ -308,7 +317,7 @@
                 <p id="geo-atlas-periodo"></p>
                 <div id="geo-atlas-lectura" class="atlas-lectura" role="status">
                     <strong>Lectura del mapa</strong>
-                    <p>Pasa el cursor por un área. Haz clic o toca el mapa para fijar la lectura.</p>
+                    <p>Las categorías de riesgo corresponden al período del escenario. Toca el mapa para leer el valor y la fuente en un lugar.</p>
                 </div>
                 <a id="geo-atlas-fuente" href="#" target="_blank" rel="noopener noreferrer" hidden>Consultar fuente</a>
             </div>
@@ -400,6 +409,7 @@
         <label id="geo-lluvia-punto-etiqueta" for="geo-lluvia-punto" hidden>Localidad de referencia
             <select id="geo-lluvia-punto"></select>
         </label>
+        <p class="geo-ficha-contexto" id="geo-lluvia-frecuencia" hidden>El visor consulta cada 5 min mientras este panel está abierto. La fuente puede publicar nuevos datos con menor frecuencia.</p>
         <section id="geo-lluvia-tramos" aria-label="Precipitación prevista por tramo" hidden></section>
         <section id="geo-lluvia-acumulados" hidden></section>
         <section id="geo-lluvia-tormenta" hidden></section>

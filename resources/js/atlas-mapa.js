@@ -155,6 +155,9 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
             return;
         }
         const colores = ['match', ['get', 'clase']];
+        const tituloLeyenda = document.createElement('strong');
+        tituloLeyenda.textContent = abierto.titulo;
+        leyenda.append(tituloLeyenda);
         for (const clase of abierto.leyenda) {
             colores.push(clase.clase, clase.color);
             const ficha = document.createElement('span');
@@ -186,7 +189,9 @@ export function iniciarAtlas(mapa, visor, temas, alCambiar, pedir, inspeccionarO
         enlace.textContent = abierto.tipo === 'riesgo' ? 'Fuente oficial · CENEPRED / SIGRID' : 'Fuente · CHIRPS / NOAA';
         enlace.hidden = false;
         const guia = document.createElement('p');
-        guia.textContent = 'Pasa el cursor sobre una zona. Haz clic o toca para mantener la lectura.';
+        guia.textContent = (abierto.tipo === 'riesgo' ? 'Los colores representan niveles de riesgo del escenario indicado.'
+            : 'Los colores representan lluvia acumulada en el período seleccionado.')
+            + ' Toca una zona para fijar su lectura.';
         lectura.replaceChildren(guia);
         if (inicial) encuadrar(Boolean(region.value));
         cargarPerfiles();

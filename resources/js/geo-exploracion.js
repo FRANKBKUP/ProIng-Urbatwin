@@ -19,6 +19,7 @@ export function iniciarExploracion(visor, pedir, alElegirRegion, alElegirDistrit
     const selectorDistrito = el('distrito');
     const ubicacion = el('ficha-ubicacion');
     const estado = el('ficha-estado');
+    const dialogo = el('ficha-dialogo');
     const filtros = [...visor.querySelectorAll('[data-consulta-geo]')];
     const buscar = el('buscar-ambito');
     const sugerencias = el('sugerencias');
@@ -38,6 +39,14 @@ export function iniciarExploracion(visor, pedir, alElegirRegion, alElegirDistrit
     let distritos = [];
     let cargaDistritos;
     let puntoReferencia;
+    function renovarPronostico() {
+        if (dialogo.open && !document.hidden && ambito && meteorologia
+            && !el('ficha-pronostico').hidden) {
+            cargarClima('pronostico', ambito, el('ficha-pronostico'), meteorologia.signal, true);
+        }
+    }
+    setInterval(renovarPronostico, 5 * 60_000);
+    document.addEventListener('visibilitychange', renovarPronostico);
     visor.addEventListener('observatorio:partes', evento => {
         partesOficiales = evento.detail;
         const cobertura = el('ficha-evidencia').querySelector('.geo-cobertura');
@@ -322,9 +331,11 @@ export function iniciarExploracion(visor, pedir, alElegirRegion, alElegirDistrit
         return tarjeta;
     }
 
-    async function cargarClima(tipo, lugar, contenedor, signal) {
+    async function cargarClima(tipo, lugar, contenedor, signal, conservar = false) {
         const clave = tipo + '/' + lugar.codigo;
-        contenedor.append(crear('p', tipo === 'historico' ? 'Consultando años completos…' : 'Consultando el pronóstico…'));
+        const guardado = pronosticos.get(clave);
+        if (conservar && guardado?.vence > Date.now()) return;
+        if (!conservar) contenedor.append(crear('p', tipo === 'historico' ? 'Consultando años completos…' : 'Consultando el pronóstico…'));
         try {
             let copia = pronosticos.get(clave);
             if (!copia || copia.vence < Date.now()) {
@@ -366,7 +377,7 @@ export function iniciarExploracion(visor, pedir, alElegirRegion, alElegirDistrit
         const total = datos.dias.reduce((suma, dia) => suma + dia.mm, 0);
         contenedor.append(tarjetas([
             [datos.dias.length + ' días', 'Con datos de pronóstico'],
-            [litros(total), 'Precipitación total estimada'],
+            [litros(total), datos.dias.length < (datos.dias_esperados ?? 7) ? 'Suma de los días disponibles' : 'Precipitación total estimada'],
             [litros(maximo), 'Mayor cantidad en un día'],
         ]));
         const lista = crear('ul', undefined, 'geo-dias');
@@ -382,7 +393,8 @@ export function iniciarExploracion(visor, pedir, alElegirRegion, alElegirDistrit
         }
         const horario = new Date(datos.consultado_en).toLocaleString('es-PE', { timeZone: 'America/Lima' });
         contenedor.append(lista, crear('small', (datos.desactualizado ? 'Última respuesta guardada. ' : '') +
-            'Open-Meteo · Estimación para un punto de ' + datos.lugar + ' · actualizada ' + horario + ' (Perú).'));
+            (datos.fuente ?? 'Open-Meteo') + ' · Estimación para un punto de ' + datos.lugar +
+            ' · fuente consultada ' + horario + ' (Perú).'));
     }
 
     function mostrarAnual(contenedor, datos) {
